@@ -1,24 +1,793 @@
 <!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#111318" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="RoofLog" />
-    <meta name="description" content="Roof inspection app for field use" />
-    <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
-    <title>RoofLog</title>
-    <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { background: #111318; overscroll-behavior: none; }
-      #root { min-height: 100vh; }
-    </style>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#111318"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="RoofLog"/>
+  <title>RoofLog</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    html,body{height:100%;background:#111318;overscroll-behavior:none}
+    #root{min-height:100vh}
+    #loading{position:fixed;inset:0;background:#111318;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:999}
+    #loading-logo{font-size:32px;letter-spacing:.1em;color:#e8640a;font-family:Impact,sans-serif}
+    #loading-bar{width:160px;height:3px;background:#252836;border-radius:2px;overflow:hidden}
+    #loading-fill{height:100%;background:#e8640a;border-radius:2px;animation:load 2s ease-in-out forwards}
+    #loading-msg{font-size:11px;color:#6b7280;font-family:monospace;letter-spacing:.1em}
+    @keyframes load{0%{width:0}60%{width:70%}100%{width:100%}}
+    #error-msg{display:none;position:fixed;inset:0;background:#111318;color:#e84a4a;font-family:monospace;font-size:12px;padding:30px;line-height:1.8}
+  </style>
+</head>
+<body>
+  <div id="loading">
+    <div id="loading-logo">ROOFLOG</div>
+    <div id="loading-bar"><div id="loading-fill"></div></div>
+    <div id="loading-msg">Loading app...</div>
+  </div>
+  <div id="error-msg"></div>
+  <div id="root"></div>
+
+  <script>
+    window.onerror = function(msg, src, line, col, err) {
+      document.getElementById('loading').style.display='none';
+      var e = document.getElementById('error-msg');
+      e.style.display='block';
+      e.innerHTML = '<strong style="color:#e8640a;font-size:16px">RoofLog failed to load</strong><br><br>Error: ' + msg + '<br>Line: ' + line + '<br><br>Please try refreshing the page.';
+    };
+  </script>
+
+  <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone@7.23.5/babel.min.js" crossorigin></script>
+
+  <script type="text/babel" data-presets="react">
+    const { useState } = React;
+
+const COMPONENTS = [
+  { id:"roof_vent", label:"Roof Vent",  unit:"EA", icon:"⬡" },
+  { id:"pipe_jack", label:"Pipe Jack",  unit:"EA", icon:"◎" },
+  { id:"flue_pipe", label:"Flue Pipe",  unit:"EA", icon:"⌀" },
+  { id:"skylight",  label:"Skylight",   unit:"EA", icon:"◻" },
+  { id:"chimney",   label:"Chimney",    unit:"EA", icon:"▣" },
+  { id:"valley",    label:"Valley",     unit:"LF", icon:"⋀" },
+  { id:"flashing",  label:"Flashing",   unit:"LF", icon:"⌐" },
+];
+
+const PITCH_MULT = {
+  "2/12":1.014,"3/12":1.031,"4/12":1.054,"5/12":1.083,
+  "6/12":1.118,"7/12":1.158,"8/12":1.202,"9/12":1.250,
+  "10/12":1.302,"11/12":1.357,"12/12":1.414,
+};
+
+const SHAPES = [
+  { id:"rect",  label:"Rectangle",      desc:"Standard slope",          fields:["Length (ft)","Width (ft)"] },
+  { id:"rtri",  label:"Right Triangle", desc:"Corner cut / rake end",   fields:["Base (ft)","Height (ft)"] },
+  { id:"tri",   label:"Triangle",       desc:"Hip end — 3 sides",       fields:["Side A (ft)","Side B (ft)","Side C (ft)"] },
+  { id:"trap",  label:"Trapezoid",      desc:"Valley facet — unequal",  fields:["Top (ft)","Bottom (ft)","Height (ft)"] },
+  { id:"irreg", label:"Irregular",      desc:"Any polygon — plot points",fields:[] },
+];
+
+function calcFlatArea(shape, vals) {
+  const n = s => parseFloat(s) || 0;
+  if (shape === "rect")  { const [l,w]=vals.map(n); return l&&w ? l*w : null; }
+  if (shape === "rtri")  { const [b,h]=vals.map(n); return b&&h ? 0.5*b*h : null; }
+  if (shape === "tri")   { const [a,b,c]=vals.map(n); if(!a||!b||!c) return null; const s=(a+b+c)/2; const a2=s*(s-a)*(s-b)*(s-c); return a2>0?Math.sqrt(a2):null; }
+  if (shape === "trap")  { const [t,b,h]=vals.map(n); return t&&b&&h ? 0.5*(t+b)*h : null; }
+  return null;
+}
+
+const TABS = ["JOB","COMPONENTS","MEASURE","GUTTERS","REPORT"];
+
+const CSS = `
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#111318}
+.app{min-height:100vh;background:#111318;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;max-width:480px;margin:0 auto;padding-bottom:90px}
+.hdr{background:#111318;border-bottom:2px solid #e8640a;padding:16px 20px 0;position:sticky;top:0;z-index:20}
+.hdr-top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.logo{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:.1em;color:#e8640a;line-height:1}
+.job-addr{font-size:11px;color:#6b7280;letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tabs{display:flex}
+.tab{flex:1;padding:10px 0;background:transparent;border:none;border-bottom:3px solid transparent;color:#4b5563;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;cursor:pointer;transition:all .15s}
+.tab.on{color:#e8640a;border-bottom-color:#e8640a}
+.sec{padding:20px}
+.lbl{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#4b5563;margin-bottom:12px}
+.fg{margin-bottom:14px}
+.fl{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#6b7280;margin-bottom:5px}
+.fi{background:#191c24;border:1px solid #252836;border-radius:4px;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;font-size:13px;padding:10px 12px;width:100%;outline:none;transition:border-color .15s}
+.fi:focus{border-color:#e8640a}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cc{background:#191c24;border:1px solid #252836;border-radius:6px;padding:14px 12px 12px;cursor:pointer;transition:border-color .1s,transform .1s;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.cc.on{border-color:#e8640a;background:#1e1a14}
+.cc:active{transform:scale(.95)}
+.ci{font-size:16px;opacity:.5;margin-bottom:6px}
+.cn{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;margin-bottom:10px}
+.cb{display:flex;align-items:flex-end;justify-content:space-between}
+.cnum{font-size:30px;font-weight:600;color:#3a3d4a;line-height:1}
+.cnum.on{color:#e8640a}
+.cunit{font-size:9px;color:#4b5563;letter-spacing:.1em;margin-bottom:4px}
+.mbtn{background:transparent;border:1px solid #252836;border-radius:3px;color:#6b7280;width:22px;height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;flex-shrink:0}
+.crow{display:flex;gap:8px;margin-top:14px}
+.ci2{flex:1;background:#191c24;border:1px solid #252836;border-radius:4px;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;font-size:12px;padding:10px 12px;outline:none}
+.cadd{background:#1e1a14;border:1px solid #e8640a;border-radius:4px;color:#e8640a;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:10px 14px;cursor:pointer;white-space:nowrap}
+.pc{background:#191c24;border:1px solid #252836;border-radius:6px;padding:14px;margin-bottom:10px}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.plbl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6b7280}
+.pinputs{display:grid;gap:8px;margin-bottom:10px}
+.pinputs.cols2{grid-template-columns:1fr 1fr}
+.pinputs.cols3{grid-template-columns:1fr 1fr 1fr}
+.pres{background:#141a0f;border:1px solid #3a5a1a;border-radius:3px;padding:7px 12px;font-size:12px;color:#7dc247;text-align:right;letter-spacing:.05em}
+.tbar{background:#1e1a14;border:1px solid #e8640a;border-radius:6px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.tlbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6b7280}
+.tval{font-family:'Bebas Neue',sans-serif;font-size:40px;color:#e8640a;line-height:1}
+.apbtn{background:transparent;border:1px dashed #252836;border-radius:6px;color:#4b5563;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;padding:12px;width:100%;cursor:pointer;margin-top:4px}
+.dbtn{background:transparent;border:none;color:#3a3d4a;cursor:pointer;font-size:15px;padding:2px 6px}
+.nta{background:#191c24;border:1px solid #252836;border-radius:4px;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;font-size:13px;padding:12px;width:100%;resize:vertical;outline:none;min-height:100px;line-height:1.6}
+.nta:focus{border-color:#e8640a}
+.rphdr{background:#1e1a14;border:1px solid #e8640a;border-radius:6px;padding:16px 18px;margin-bottom:18px}
+.rpjob{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:.08em;color:#e8640a}
+.rpmeta{font-size:11px;color:#6b7280;margin-top:2px}
+.rpblk{margin-bottom:20px}
+.rpblk-ttl{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#e8640a;border-bottom:1px solid #252836;padding-bottom:6px;margin-bottom:10px}
+.rprow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #1a1d26}
+.rprow:last-child{border-bottom:none}
+.rplbl{font-size:12px;color:#9ca3af}
+.rpval{font-size:15px;font-weight:600;color:#ddd8ce}
+.rpunit{font-size:9px;color:#4b5563;margin-left:4px}
+.xblk{background:#191c24;border:1px solid #252836;border-radius:6px;padding:14px 16px;margin-bottom:18px}
+.xttl{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#7dc247;margin-bottom:12px}
+.xrow{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #1a1d26;font-size:12px}
+.xrow:last-child{border-bottom:none}
+.xitem{color:#9ca3af}
+.xqty{color:#7dc247;font-weight:600;min-width:60px;text-align:right}
+.cpybtn{background:transparent;border:1px solid #252836;border-radius:4px;color:#6b7280;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;padding:10px 14px;cursor:pointer;transition:all .15s}
+.cpybtn.done{border-color:#7dc247;color:#7dc247}
+.empty{color:#3a3d4a;text-align:center;padding:40px 0;font-size:12px;letter-spacing:.08em}
+.dvd{border:none;border-top:1px solid #1a1d26;margin:18px 0}
+.sel{background:#191c24;border:1px solid #252836;border-radius:4px;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;font-size:13px;padding:10px 12px;width:100%;outline:none}
+.sel:focus{border-color:#e8640a}
+.addr-row{display:flex;gap:8px;align-items:flex-end}
+.addr-row .fi{flex:1;min-width:0}
+.loc-btn{background:#1e1a14;border:1px solid #e8640a;border-radius:4px;color:#e8640a;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.06em;padding:10px;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all .15s;line-height:1.4;text-align:center}
+.loc-btn:disabled{border-color:#2a2d38;color:#3a3d4a;cursor:default}
+.loc-err{font-size:10px;color:#e84a4a;margin-top:6px;letter-spacing:.04em}
+.loc-ok{font-size:10px;color:#7dc247;margin-top:6px;letter-spacing:.04em}
+.shape-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.shape-pill{background:#191c24;border:1px solid #252836;border-radius:20px;color:#6b7280;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.06em;padding:5px 12px;cursor:pointer;transition:all .15s;white-space:nowrap}
+.shape-pill.on{background:#1e1a14;border-color:#e8640a;color:#e8640a}
+.shape-desc{font-size:10px;color:#4b5563;margin-bottom:10px;letter-spacing:.04em}
+.irr-pt-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.irr-pt-label{font-size:10px;color:#6b7280;min-width:18px;text-align:right}
+.irr-pt-inputs{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1}
+.irr-add-btn{background:transparent;border:1px dashed #252836;border-radius:4px;color:#4b5563;font-family:'IBM Plex Mono',monospace;font-size:10px;padding:7px;width:100%;cursor:pointer;margin-bottom:8px}
+.irr-hint{font-size:10px;color:#4b5563;line-height:1.5;margin-bottom:8px}
+.pitch-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.pitch-row .fl{margin-bottom:0;flex-shrink:0}
+.pitch-row .sel{flex:1}
+.action-row{display:flex;gap:8px;margin-top:8px}
+.send-btn{background:#e8640a;border:none;border-radius:6px;color:#111318;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;letter-spacing:.1em;padding:13px 14px;cursor:pointer;transition:opacity .15s;white-space:nowrap}
+.send-btn:disabled{opacity:.4;cursor:default}
+.send-status{font-size:11px;margin-top:8px;text-align:center;letter-spacing:.04em}
+.send-ok{color:#7dc247}
+.send-err{color:#e84a4a}
+.panel{background:#191c24;border:1px solid #252836;border-radius:6px;padding:16px;margin-top:12px}
+.panel-title{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#6b7280;margin-bottom:14px}
+.setup-box{background:#141a0f;border:1px solid #3a5a1a;border-radius:6px;padding:14px;margin-bottom:14px}
+.setup-title{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:#7dc247;margin-bottom:10px}
+.setup-step{font-size:11px;color:#9ca3af;line-height:1.8;margin-bottom:2px}
+.setup-step a{color:#e8640a;text-decoration:none}
+.subtabs{display:flex;gap:6px;margin-bottom:0}
+.subtab{flex:1;background:transparent;border:1px solid #252836;border-radius:4px;color:#4b5563;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;padding:8px 4px;cursor:pointer;transition:all .15s;text-align:center}
+.subtab.on{background:#1e1a14;border-color:#e8640a;color:#e8640a}
+`;
+
+function IrregularPlane({ plane, onUpdate }) {
+  const pts = plane.points && plane.points.length >= 3 ? plane.points : [{x:"",y:""},{x:"",y:""},{x:"",y:""}];
+  const updPt = (i,ax,v) => { const p=pts.map((pt,j)=>j===i?{...pt,[ax]:v}:pt); onUpdate("points",p); };
+  const addPt = () => onUpdate("points",[...pts,{x:"",y:""}]);
+  const remPt = (i) => { if(pts.length>3) onUpdate("points",pts.filter((_,j)=>j!==i)); };
+  const coords = pts.map(p=>[parseFloat(p.x)||0,parseFloat(p.y)||0]);
+  const allFilled = pts.every(p=>p.x!==""&&p.y!=="");
+  let area = null;
+  if (allFilled && pts.length>=3) {
+    let sum=0;
+    for(let i=0;i<coords.length;i++){const j=(i+1)%coords.length;sum+=coords[i][0]*coords[j][1]-coords[j][0]*coords[i][1];}
+    area=Math.abs(sum)/2;
+  }
+  const mult = PITCH_MULT[plane.pitch]||1;
+  const sq = area ? ((area*mult)/100).toFixed(2) : null;
+  return (
+    <div>
+      <div className="irr-hint">Enter X/Y coordinates for each corner in order around the perimeter (feet).</div>
+      <div style={{display:"grid",gridTemplateColumns:"auto 1fr",gap:"0 6px",alignItems:"center",marginBottom:8}}>
+        <span style={{fontSize:9,color:"#4b5563",textTransform:"uppercase",textAlign:"right",paddingRight:4}}>#</span>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
+          <span style={{fontSize:9,color:"#4b5563",textTransform:"uppercase"}}>X (ft)</span>
+          <span style={{fontSize:9,color:"#4b5563",textTransform:"uppercase"}}>Y (ft)</span>
+        </div>
+      </div>
+      {pts.map((pt,i)=>(
+        <div key={i} className="irr-pt-row">
+          <span className="irr-pt-label">{i+1}</span>
+          <div className="irr-pt-inputs">
+            <input className="fi" type="number" inputMode="decimal" placeholder="0" value={pt.x} onChange={e=>updPt(i,"x",e.target.value)}/>
+            <input className="fi" type="number" inputMode="decimal" placeholder="0" value={pt.y} onChange={e=>updPt(i,"y",e.target.value)}/>
+          </div>
+          {pts.length>3 && <button className="dbtn" style={{fontSize:13}} onClick={()=>remPt(i)}>✕</button>}
+        </div>
+      ))}
+      <button className="irr-add-btn" onClick={addPt}>+ Add point</button>
+      {sq && <div className="pres">{sq} SQ (pitch-adjusted)</div>}
+      {allFilled && !sq && <div style={{fontSize:10,color:"#e84a4a",marginTop:4}}>Check coordinates</div>}
+    </div>
+  );
+}
+
+function PlaneCard({ plane, index, total, onUpdate, onRemove }) {
+  const shape = SHAPES.find(s=>s.id===(plane.shape||"rect"))||SHAPES[0];
+  const vals = plane.vals||[];
+  const mult = PITCH_MULT[plane.pitch||"6/12"]||1;
+  let sq = null;
+  if (plane.shape !== "irreg") {
+    const area = calcFlatArea(plane.shape||"rect", vals);
+    sq = area ? ((area*mult)/100).toFixed(2) : null;
+  }
+  const colClass = shape.fields.length===3 ? "pinputs cols3" : "pinputs cols2";
+  return (
+    <div className="pc">
+      <div className="ph">
+        <span className="plbl">Plane {index+1}{plane.label?` — ${plane.label}`:""}</span>
+        {total>1 && <button className="dbtn" onClick={onRemove}>✕</button>}
+      </div>
+      <div className="shape-pills">
+        {SHAPES.map(s=>(
+          <button key={s.id} className={`shape-pill${(plane.shape||"rect")===s.id?" on":""}`} onClick={()=>onUpdate("shape",s.id)}>{s.label}</button>
+        ))}
+      </div>
+      <div className="shape-desc">{shape.desc}</div>
+      {plane.shape!=="irreg" && shape.fields.length>0 && (
+        <div className={colClass}>
+          {shape.fields.map((f,fi)=>(
+            <div key={fi}>
+              <div className="fl">{f}</div>
+              <input className="fi" type="number" inputMode="decimal" placeholder="0" value={vals[fi]||""} onChange={e=>{const nv=[...vals];nv[fi]=e.target.value;onUpdate("vals",nv);}}/>
+            </div>
+          ))}
+        </div>
+      )}
+      {plane.shape==="irreg" && <IrregularPlane plane={plane} onUpdate={onUpdate}/>}
+      <div className="pitch-row" style={{marginTop:plane.shape==="irreg"?0:10}}>
+        <span className="fl">Pitch</span>
+        <select className="sel" value={plane.pitch||"6/12"} onChange={e=>onUpdate("pitch",e.target.value)}>
+          {Object.keys(PITCH_MULT).map(p=><option key={p} value={p}>{p}</option>)}
+        </select>
+      </div>
+      <div style={{marginBottom:10}}>
+        <div className="fl">Label (optional)</div>
+        <input className="fi" placeholder="Front, Garage, Hip end..." value={plane.label||""} onChange={e=>onUpdate("label",e.target.value)}/>
+      </div>
+      {sq && plane.shape!=="irreg" && <div className="pres">{sq} SQ (pitch-adjusted)</div>}
+    </div>
+  );
+}
+
+function App() {
+  const [tab, setTab] = useState("JOB");
+  const [job, setJob] = useState({ address:"", insurer:"", claim:"", adjuster:"", date:new Date().toISOString().split("T")[0], inspector:"" });
+  const [roofInfo, setRoofInfo] = useState({ pitch:"", layers:"1", deckingType:"OSB", deckingCondition:"Good", ventType:"Soffit", ventCount:"", existingMaterial:"3-Tab Shingles" });
+  const [gutters, setGutters] = useState({
+    removing:"Yes", size:'5"', color:"", material:"Aluminum", style:"K-Style",
+    linearFt:"", condition:"", dsRemoving:"Yes", dsSize:'3"x4"',
+    dsColor:"", dsMaterial:"Aluminum", dsStyle:"Rectangular",
+    dsCount:"", dsCondition:""
+  });
+  const [counts, setCounts] = useState({});
+  const [custom, setCustom] = useState([]);
+  const [newLbl, setNewLbl] = useState("");
+  const [planes, setPlanes] = useState([{id:1,shape:"rect",vals:[],pitch:"6/12",label:"",points:[]}]);
+  const [notes, setNotes] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [tapped, setTapped] = useState(null);
+  const [locating, setLocating] = useState(false);
+  const [locMsg, setLocMsg] = useState(null);
+  const [ejsConfig, setEjsConfig] = useState({serviceId:"",templateId:"",publicKey:"",myEmail:""});
+  const [extraTo, setExtraTo] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendStatus, setSendStatus] = useState(null);
+  const [reportTab, setReportTab] = useState("summary");
+
+  const allComps = [...COMPONENTS,...custom];
+  const active = allComps.filter(c=>(counts[c.id]||0)>0);
+
+  const inc = id => { setCounts(c=>({...c,[id]:(c[id]||0)+1})); setTapped(id); setTimeout(()=>setTapped(null),200); };
+  const dec = id => setCounts(c=>({...c,[id]:Math.max(0,(c[id]||0)-1)}));
+  const addPlane = () => setPlanes(p=>[...p,{id:Date.now(),shape:"rect",vals:[],pitch:"6/12",label:"",points:[]}]);
+  const remPlane = id => setPlanes(p=>p.filter(x=>x.id!==id));
+  const updPlane = (id,f,v) => setPlanes(p=>p.map(x=>x.id===id?{...x,[f]:v}:x));
+  const addCustom = () => { if(!newLbl.trim())return; setCustom(c=>[...c,{id:"c_"+Date.now(),label:newLbl.trim(),unit:"EA",icon:"◆",custom:true}]); setNewLbl(""); };
+
+  const getSq = plane => {
+    const mult = PITCH_MULT[plane.pitch]||1;
+    if (plane.shape==="irreg") {
+      const pts=plane.points||[]; if(pts.length<3)return null;
+      if(!pts.every(p=>p.x!==""&&p.y!==""))return null;
+      const coords=pts.map(p=>[parseFloat(p.x)||0,parseFloat(p.y)||0]);
+      let sum=0; for(let i=0;i<coords.length;i++){const j=(i+1)%coords.length;sum+=coords[i][0]*coords[j][1]-coords[j][0]*coords[i][1];}
+      const area=Math.abs(sum)/2; return area>0?((area*mult)/100).toFixed(2):null;
+    }
+    const area=calcFlatArea(plane.shape||"rect",plane.vals||[]);
+    return area?((area*mult)/100).toFixed(2):null;
+  };
+
+  const totalSq = planes.reduce((s,p)=>{const q=getSq(p);return q?s+parseFloat(q):s;},0);
+
+  const getLocation = () => {
+    if(!navigator.geolocation){setLocMsg({type:"err",text:"Geolocation not supported"});return;}
+    setLocating(true);setLocMsg(null);
+    navigator.geolocation.getCurrentPosition(
+      async pos=>{
+        const{latitude:lat,longitude:lng}=pos.coords;
+        try{
+          const res=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+          const data=await res.json(); const a=data.address||{};
+          const num=a.house_number||""; const street=a.road||a.pedestrian||"";
+          const city=a.city||a.town||a.village||""; const state=a.state||""; const zip=a.postcode||"";
+          const full=[num&&street?`${num} ${street}`:street,city,state&&zip?`${state} ${zip}`:state||zip].filter(Boolean).join(", ");
+          setJob(j=>({...j,address:full||`${lat.toFixed(5)}, ${lng.toFixed(5)}`}));
+          setLocMsg({type:"ok",text:"Address filled from GPS"});
+        } catch{setLocMsg({type:"err",text:"Could not look up address"});}
+        setLocating(false);
+      },
+      err=>{const m={1:"Permission denied",2:"Location unavailable",3:"Request timed out"};setLocMsg({type:"err",text:m[err.code]||"Location error"});setLocating(false);},
+      {enableHighAccuracy:true,timeout:10000}
+    );
+  };
+
+  const buildPlain = () => {
+    const L=[]; L.push("ROOF INSPECTION REPORT"); L.push("=".repeat(40));
+    if(job.address)  L.push(`Address:   ${job.address}`);
+    if(job.date)     L.push(`Date:      ${job.date}`);
+    if(job.insurer)  L.push(`Insurer:   ${job.insurer}`);
+    if(job.claim)    L.push(`Claim #:   ${job.claim}`);
+    if(job.adjuster) L.push(`Adjuster:  ${job.adjuster}`);
+    if(job.inspector)L.push(`Inspector: ${job.inspector}`);
+    if(roofInfo.existingMaterial||roofInfo.pitch){
+      L.push(""); L.push("ROOF CONDITIONS"); L.push("-".repeat(40));
+      if(roofInfo.existingMaterial) L.push(`Material:          ${roofInfo.existingMaterial}`);
+      if(roofInfo.pitch)            L.push(`Pitch:             ${roofInfo.pitch}`);
+      if(roofInfo.layers)           L.push(`Layers:            ${roofInfo.layers}`);
+      if(roofInfo.deckingType)      L.push(`Decking:           ${roofInfo.deckingType} — ${roofInfo.deckingCondition}`);
+      if(roofInfo.ventType)         L.push(`Ventilation:       ${roofInfo.ventType}${roofInfo.ventCount?" ("+roofInfo.ventCount+")":""}`);
+    }
+    if(gutters.size||gutters.linearFt){
+      L.push(""); L.push("GUTTERS"); L.push("-".repeat(40));
+      L.push(`Removing Gutters:   ${gutters.removing}`);
+      L.push(`Gutter Size:        ${gutters.size}`);
+      if(gutters.color)    L.push(`New Color:          ${gutters.color}`);
+      L.push(`Material:           ${gutters.material}`);
+      L.push(`Style:              ${gutters.style}`);
+      if(gutters.linearFt) L.push(`Linear Feet:        ${gutters.linearFt} LF`);
+      if(gutters.condition)L.push(`Condition:          ${gutters.condition}`);
+      L.push(""); L.push("DOWNSPOUTS"); L.push("-".repeat(40));
+      L.push(`Removing DS:        ${gutters.dsRemoving}`);
+      L.push(`DS Size:            ${gutters.dsSize}`);
+      if(gutters.dsColor)   L.push(`New Color:          ${gutters.dsColor}`);
+      L.push(`Material:           ${gutters.dsMaterial}`);
+      L.push(`Style:              ${gutters.dsStyle}`);
+      if(gutters.dsCount)   L.push(`Count:              ${gutters.dsCount}`);
+      if(gutters.dsCondition)L.push(`Condition:          ${gutters.dsCondition}`);
+    }
+    if(totalSq>0){
+      L.push(""); L.push("MEASUREMENTS"); L.push("-".repeat(40));
+      planes.forEach((p,i)=>{const sq=getSq(p);const sh=SHAPES.find(s=>s.id===(p.shape||"rect"));if(sq)L.push(`Plane ${i+1}${p.label?" – "+p.label:""} (${sh?.label}): ${sq} SQ @ ${p.pitch}`);});
+      L.push(`TOTAL: ${totalSq.toFixed(2)} SQ`);
+    }
+    if(active.length>0){
+      L.push(""); L.push("COMPONENTS / XACTIMATE LINE ITEMS"); L.push("-".repeat(40));
+      active.forEach(c=>L.push(`${c.label.padEnd(22)} ${counts[c.id]} ${c.unit}`));
+    }
+    if(notes){L.push(""); L.push("NOTES"); L.push("-".repeat(40)); L.push(notes);}
+    return L.join("\n");
+  };
+
+  const buildHTML = () => {
+    const row=(l,v)=>`<tr><td style="padding:7px 12px;color:#777;font-size:13px;border-bottom:1px solid #eee;width:42%;font-family:monospace">${l}</td><td style="padding:7px 12px;font-size:13px;border-bottom:1px solid #eee;font-weight:600;font-family:monospace">${v}</td></tr>`;
+    const sec=(t,r)=>`<div style="margin-bottom:22px"><div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#e8640a;font-family:monospace;margin-bottom:8px;padding-bottom:5px;border-bottom:2px solid #e8640a">${t}</div><table style="width:100%;border-collapse:collapse">${r}</table></div>`;
+    let jr=""; if(job.address)jr+=row("Address",job.address); if(job.date)jr+=row("Date",job.date); if(job.insurer)jr+=row("Insurer",job.insurer); if(job.claim)jr+=row("Claim #",job.claim); if(job.adjuster)jr+=row("Adjuster",job.adjuster); if(job.inspector)jr+=row("Inspector",job.inspector);
+    let cr=""; if(roofInfo.existingMaterial)cr+=row("Material",roofInfo.existingMaterial); if(roofInfo.pitch)cr+=row("Pitch",roofInfo.pitch); if(roofInfo.layers)cr+=row("Layers",roofInfo.layers); if(roofInfo.deckingType)cr+=row("Decking",`${roofInfo.deckingType} — ${roofInfo.deckingCondition}`); if(roofInfo.ventType)cr+=row("Ventilation",`${roofInfo.ventType}${roofInfo.ventCount?" ("+roofInfo.ventCount+")":""}`);
+    let gr="";
+    if(gutters.size||gutters.linearFt){
+      gr+=row("Removing Gutters",gutters.removing);
+      gr+=row("Gutter Size",gutters.size);
+      if(gutters.color)    gr+=row("New Color",gutters.color);
+      gr+=row("Material",gutters.material);
+      gr+=row("Style",gutters.style);
+      if(gutters.linearFt) gr+=row("Linear Feet",gutters.linearFt+" LF");
+      if(gutters.condition)gr+=row("Condition",gutters.condition);
+      gr+=row("Remove Downspouts",gutters.dsRemoving);
+      gr+=row("Downspout Size",gutters.dsSize);
+      if(gutters.dsColor)  gr+=row("DS New Color",gutters.dsColor);
+      gr+=row("DS Material",gutters.dsMaterial);
+      gr+=row("DS Style",gutters.dsStyle);
+      if(gutters.dsCount)  gr+=row("DS Count",gutters.dsCount);
+      if(gutters.dsCondition)gr+=row("DS Condition",gutters.dsCondition);
+    }
+    let mr=""; planes.forEach((p,i)=>{const sq=getSq(p);const sh=SHAPES.find(s=>s.id===(p.shape||"rect"));if(sq)mr+=row(`Plane ${i+1}${p.label?" — "+p.label:""}`,`${sq} SQ &nbsp;<span style="font-weight:normal;color:#888;font-size:11px">${sh?.label} · ${p.pitch}</span>`);});
+    if(totalSq>0)mr+=`<tr><td style="padding:10px 12px;font-weight:700;font-size:15px;font-family:monospace" colspan="2">Total: <span style="color:#e8640a">${totalSq.toFixed(2)} SQ</span></td></tr>`;
+    let xr=""; active.forEach(c=>{xr+=row(c.label,`${counts[c.id]} ${c.unit}`);});
+    return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f4f4;font-family:monospace"><div style="max-width:580px;margin:20px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.1)"><div style="background:#111318;padding:22px 26px"><div style="font-size:26px;letter-spacing:.1em;color:#e8640a;font-weight:700">RoofLog</div><div style="font-size:11px;color:#888;letter-spacing:.08em;text-transform:uppercase;margin-top:2px">Roof Inspection Report</div></div><div style="padding:22px 26px">${jr?sec("Job Information",jr):""}${cr?sec("Roof Conditions",cr):""}${gr?sec("Gutters & Downspouts",gr):""}${mr?sec("Measurements",mr):""}${xr?sec("Xactimate Line Items",xr):""}${notes?`<div style="margin-bottom:22px"><div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#e8640a;font-family:monospace;margin-bottom:8px;padding-bottom:5px;border-bottom:2px solid #e8640a">Field Notes</div><div style="font-size:13px;line-height:1.7;color:#555;font-family:monospace">${notes.replace(/\n/g,"<br>")}</div></div>`:""}</div><div style="background:#f9f9f9;padding:12px 26px;font-size:10px;color:#aaa;font-family:monospace">Generated by RoofLog · ${new Date().toLocaleString()}</div></div></body></html>`;
+  };
+
+  const copyText = () => {
+    navigator.clipboard.writeText(buildPlain()).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);});
+  };
+
+  const sendEmail = async () => {
+    const{serviceId,templateId,publicKey,myEmail}=ejsConfig;
+    if(!serviceId||!templateId||!publicKey||!myEmail){setSendStatus({ok:false,msg:"Complete EmailJS setup first (Settings tab)"});return;}
+    setSending(true);setSendStatus(null);
+    try{
+      if(!window.emailjs){
+        await new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s);});
+      }
+      window.emailjs.init({publicKey});
+      const allTo=[myEmail,...extraTo.split(",").map(e=>e.trim()).filter(Boolean)].join(", ");
+      await window.emailjs.send(serviceId,templateId,{
+        to_email:allTo,
+        subject:`Roof Inspection — ${job.address||"No Address"} · ${job.date}`,
+        html_body:buildHTML(),
+        plain_body:buildPlain(),
+      });
+      setSendStatus({ok:true,msg:"Email sent successfully!"});
+    } catch(e){
+      setSendStatus({ok:false,msg:"Failed: "+(e?.text||e?.message||"Unknown error")});
+    }
+    setSending(false);
+  };
+
+  const hasData = active.length>0||totalSq>0||notes;
+
+  return (
+    <>
+      <style>{CSS}</style>
+      <div className="app">
+        <div className="hdr">
+          <div className="hdr-top">
+            <span className="logo">RoofLog</span>
+            <span className="job-addr">{job.address||"No job loaded"}</span>
+          </div>
+          <div className="tabs">
+            {TABS.map(t=><button key={t} className={`tab${tab===t?" on":""}`} onClick={()=>setTab(t)}>{t}</button>)}
+          </div>
+        </div>
+
+        {/* ── JOB TAB ── */}
+        {tab==="JOB" && (
+          <div className="sec">
+            <div className="lbl">Job Information</div>
+            <div className="fg">
+              <div className="fl">Property Address</div>
+              <div className="addr-row">
+                <input className="fi" placeholder="123 Main St, City, ST" value={job.address} onChange={e=>setJob(j=>({...j,address:e.target.value}))}/>
+                <button className="loc-btn" onClick={getLocation} disabled={locating}>{locating?"...":"📍 Use\nLocation"}</button>
+              </div>
+              {locMsg && <div className={locMsg.type==="ok"?"loc-ok":"loc-err"}>{locMsg.type==="ok"?"✓ ":"⚠ "}{locMsg.text}</div>}
+            </div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Inspection Date</div><input className="fi" type="date" value={job.date} onChange={e=>setJob(j=>({...j,date:e.target.value}))}/></div>
+              <div className="fg"><div className="fl">Inspector</div><input className="fi" placeholder="Your name" value={job.inspector} onChange={e=>setJob(j=>({...j,inspector:e.target.value}))}/></div>
+            </div>
+            <hr className="dvd"/>
+            <div className="lbl">Insurance Info</div>
+            <div className="fg"><div className="fl">Insurance Company</div><input className="fi" placeholder="State Farm, Allstate..." value={job.insurer} onChange={e=>setJob(j=>({...j,insurer:e.target.value}))}/></div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Claim Number</div><input className="fi" placeholder="CLM-XXXXXXX" value={job.claim} onChange={e=>setJob(j=>({...j,claim:e.target.value}))}/></div>
+              <div className="fg"><div className="fl">Adjuster Name</div><input className="fi" placeholder="Adjuster" value={job.adjuster} onChange={e=>setJob(j=>({...j,adjuster:e.target.value}))}/></div>
+            </div>
+            <hr className="dvd"/>
+            <div className="lbl">Roof Conditions</div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Existing Material</div>
+                <select className="sel" value={roofInfo.existingMaterial} onChange={e=>setRoofInfo(r=>({...r,existingMaterial:e.target.value}))}>
+                  {["3-Tab Shingles","Architectural Shingles","Metal","Tile","Flat / TPO","Cedar Shake","Other"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div className="fg"><div className="fl">Dominant Pitch</div>
+                <select className="sel" value={roofInfo.pitch} onChange={e=>setRoofInfo(r=>({...r,pitch:e.target.value}))}>
+                  <option value="">— Select —</option>
+                  {["2/12","3/12","4/12","5/12","6/12","7/12","8/12","9/12","10/12","11/12","12/12"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Layers</div>
+                <select className="sel" value={roofInfo.layers} onChange={e=>setRoofInfo(r=>({...r,layers:e.target.value}))}>
+                  {["1","2","3+"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div className="fg"><div className="fl">Decking Type</div>
+                <select className="sel" value={roofInfo.deckingType} onChange={e=>setRoofInfo(r=>({...r,deckingType:e.target.value}))}>
+                  {["OSB","Plywood","1x6 Slat","1x8 Slat","Tongue & Groove","Skip Sheathing","Other"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="fg"><div className="fl">Decking Condition</div>
+              <select className="sel" value={roofInfo.deckingCondition} onChange={e=>setRoofInfo(r=>({...r,deckingCondition:e.target.value}))}>
+                {["Good","Fair — minor soft spots","Poor — widespread damage","Rotted — replacement needed"].map(v=><option key={v}>{v}</option>)}
+              </select>
+            </div>
+            <hr className="dvd"/>
+            <div className="lbl">Ventilation</div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Vent Type</div>
+                <select className="sel" value={roofInfo.ventType} onChange={e=>setRoofInfo(r=>({...r,ventType:e.target.value}))}>
+                  {["Soffit","Gable","Ridge","Soffit + Ridge","Soffit + Gable","Power Vent","None","Other"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div className="fg"><div className="fl">Vent Count</div><input className="fi" type="number" inputMode="numeric" placeholder="0" value={roofInfo.ventCount} onChange={e=>setRoofInfo(r=>({...r,ventCount:e.target.value}))}/></div>
+            </div>
+            <hr className="dvd"/>
+            <div className="lbl">Field Notes</div>
+            <textarea className="nta" placeholder="Damage observations, hail size, photo refs, scope notes..." value={notes} onChange={e=>setNotes(e.target.value)} rows={5}/>
+          </div>
+        )}
+
+        {/* ── COMPONENTS TAB ── */}
+        {tab==="COMPONENTS" && (
+          <div className="sec">
+            <div className="lbl">Tap to count</div>
+            <div className="cgrid">
+              {allComps.map(comp=>{
+                const n=counts[comp.id]||0,on=n>0,tp=tapped===comp.id;
+                return (
+                  <div key={comp.id} className={`cc${on?" on":""}`} style={{transform:tp?"scale(.95)":"scale(1)"}} onClick={()=>inc(comp.id)}>
+                    <div className="ci">{comp.icon}</div>
+                    <div className="cn">{comp.label}</div>
+                    <div className="cb">
+                      <div><div className={`cnum${on?" on":""}`}>{n}</div><div className="cunit">{comp.unit}</div></div>
+                      {on && <button className="mbtn" onClick={e=>{e.stopPropagation();dec(comp.id);}}>−</button>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="crow">
+              <input className="ci2" placeholder="Add custom component..." value={newLbl} onChange={e=>setNewLbl(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addCustom()}/>
+              <button className="cadd" onClick={addCustom}>+ Add</button>
+            </div>
+          </div>
+        )}
+
+        {/* ── MEASURE TAB ── */}
+        {tab==="MEASURE" && (
+          <div className="sec">
+            {totalSq>0 && <div className="tbar"><span className="tlbl">Total Squares</span><span className="tval">{totalSq.toFixed(2)}</span></div>}
+            <div className="lbl">Roof Planes</div>
+            {planes.map((plane,i)=>(
+              <PlaneCard key={plane.id} plane={plane} index={i} total={planes.length} onUpdate={(f,v)=>updPlane(plane.id,f,v)} onRemove={()=>remPlane(plane.id)}/>
+            ))}
+            <button className="apbtn" onClick={addPlane}>+ Add Roof Plane</button>
+          </div>
+        )}
+
+
+        {/* ── GUTTERS TAB ── */}
+        {tab==="GUTTERS" && (
+          <div className="sec">
+            <div className="lbl">Gutters</div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Removing Gutters?</div>
+                <select className="sel" value={gutters.removing} onChange={e=>setGutters(g=>({...g,removing:e.target.value}))}>
+                  {["Yes","No","Partial"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div className="fg"><div className="fl">Gutter Size</div>
+                <select className="sel" value={gutters.size} onChange={e=>setGutters(g=>({...g,size:e.target.value}))}>
+                  {['4"','5"','6"','7"','8"'].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Material</div>
+                <select className="sel" value={gutters.material} onChange={e=>setGutters(g=>({...g,material:e.target.value}))}>
+                  {["Aluminum","Copper","Steel","Vinyl","Zinc","Other"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div className="fg"><div className="fl">Style</div>
+                <select className="sel" value={gutters.style} onChange={e=>setGutters(g=>({...g,style:e.target.value}))}>
+                  {["K-Style","Half Round","Box","Fascia","Other"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="frow">
+              <div className="fg"><div className="fl">New Gutter Color</div>
+                <input className="fi" placeholder="White, Bronze, Custom..." value={gutters.color} onChange={e=>setGutters(g=>({...g,color:e.target.value}))}/>
+              </div>
+              <div className="fg"><div className="fl">Linear Feet (LF)</div>
+                <input className="fi" type="number" inputMode="decimal" placeholder="0" value={gutters.linearFt} onChange={e=>setGutters(g=>({...g,linearFt:e.target.value}))}/>
+              </div>
+            </div>
+            <div className="fg"><div className="fl">Gutter Condition / Notes</div>
+              <input className="fi" placeholder="Good, damaged, clogged..." value={gutters.condition} onChange={e=>setGutters(g=>({...g,condition:e.target.value}))}/>
+            </div>
+
+            <hr className="dvd"/>
+            <div className="lbl">Downspouts</div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Removing Downspouts?</div>
+                <select className="sel" value={gutters.dsRemoving} onChange={e=>setGutters(g=>({...g,dsRemoving:e.target.value}))}>
+                  {["Yes","No","Partial"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div className="fg"><div className="fl">Downspout Size</div>
+                <select className="sel" value={gutters.dsSize} onChange={e=>setGutters(g=>({...g,dsSize:e.target.value}))}>
+                  {['2"x3"','3"x4"','4" Round','3" Round','Other'].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="frow">
+              <div className="fg"><div className="fl">Material</div>
+                <select className="sel" value={gutters.dsMaterial} onChange={e=>setGutters(g=>({...g,dsMaterial:e.target.value}))}>
+                  {["Aluminum","Copper","Steel","Vinyl","Zinc","Other"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+              <div className="fg"><div className="fl">Style</div>
+                <select className="sel" value={gutters.dsStyle} onChange={e=>setGutters(g=>({...g,dsStyle:e.target.value}))}>
+                  {["Rectangular","Round","Square","Other"].map(v=><option key={v}>{v}</option>)}
+                </select>
+              </div>
+            </div>
+            <div className="frow">
+              <div className="fg"><div className="fl">New DS Color</div>
+                <input className="fi" placeholder="White, Bronze, Custom..." value={gutters.dsColor} onChange={e=>setGutters(g=>({...g,dsColor:e.target.value}))}/>
+              </div>
+              <div className="fg"><div className="fl">Downspout Count</div>
+                <input className="fi" type="number" inputMode="numeric" placeholder="0" value={gutters.dsCount} onChange={e=>setGutters(g=>({...g,dsCount:e.target.value}))}/>
+              </div>
+            </div>
+            <div className="fg"><div className="fl">Downspout Condition / Notes</div>
+              <input className="fi" placeholder="Good, damaged, disconnected..." value={gutters.dsCondition} onChange={e=>setGutters(g=>({...g,dsCondition:e.target.value}))}/>
+            </div>
+          </div>
+        )}
+
+        {/* ── REPORT TAB ── */}
+        {tab==="REPORT" && (
+          <div className="sec">
+            <div className="subtabs" style={{marginBottom:16}}>
+              {[["summary","Summary"],["email","✉ Email"],["settings","⚙ Setup"]].map(([k,l])=>(
+                <button key={k} className={`subtab${reportTab===k?" on":""}`} onClick={()=>setReportTab(k)}>{l}</button>
+              ))}
+            </div>
+
+            {/* Summary sub-tab */}
+            {reportTab==="summary" && (!hasData ? (
+              <div className="empty">No inspection data yet.<br/>Fill out the other tabs first.</div>
+            ) : (
+              <>
+                <div className="rphdr">
+                  <div className="rpjob">{job.address||"Unnamed Job"}</div>
+                  <div className="rpmeta">{[job.date,job.insurer,job.claim&&`Claim: ${job.claim}`].filter(Boolean).join("  ·  ")}</div>
+                  {job.inspector && <div className="rpmeta">Inspector: {job.inspector}</div>}
+                  {job.adjuster  && <div className="rpmeta">Adjuster: {job.adjuster}</div>}
+                </div>
+                {totalSq>0 && (
+                  <div className="rpblk">
+                    <div className="rpblk-ttl">Roof Measurements</div>
+                    {planes.map((p,i)=>{const sq=getSq(p);if(!sq)return null;const sh=SHAPES.find(s=>s.id===(p.shape||"rect"));return(
+                      <div key={p.id} className="rprow">
+                        <span className="rplbl">Plane {i+1}{p.label?` — ${p.label}`:""}<br/><span style={{fontSize:10,color:"#4b5563"}}>{sh?.label} · {p.pitch}</span></span>
+                        <span className="rpval">{sq}<span className="rpunit">SQ</span></span>
+                      </div>
+                    );})}
+                    <div className="rprow" style={{borderTop:"1px solid #252836",marginTop:4}}>
+                      <span style={{fontSize:12,color:"#ddd8ce",fontWeight:600}}>Total</span>
+                      <span style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,color:"#e8640a"}}>{totalSq.toFixed(2)} SQ</span>
+                    </div>
+                  </div>
+                )}
+                {(roofInfo.pitch||roofInfo.deckingType||roofInfo.ventType) && (
+                  <div className="rpblk">
+                    <div className="rpblk-ttl">Roof Conditions</div>
+                    {[roofInfo.existingMaterial&&{l:"Material",v:roofInfo.existingMaterial},roofInfo.pitch&&{l:"Pitch",v:roofInfo.pitch},roofInfo.layers&&{l:"Layers",v:roofInfo.layers},roofInfo.deckingType&&{l:"Decking",v:`${roofInfo.deckingType} — ${roofInfo.deckingCondition}`},(roofInfo.ventType||roofInfo.ventCount)&&{l:"Ventilation",v:`${roofInfo.ventType||""}${roofInfo.ventCount?" ("+roofInfo.ventCount+")":""}`}].filter(Boolean).map((row,i)=>(
+                      <div key={i} className="rprow"><span className="rplbl">{row.l}</span><span className="rpval" style={{fontSize:13,textAlign:"right",maxWidth:"60%"}}>{row.v}</span></div>
+                    ))}
+                  </div>
+                )}
+                {(gutters.size||gutters.linearFt) && (
+                  <div className="rpblk">
+                    <div className="rpblk-ttl">Gutters & Downspouts</div>
+                    {[
+                      {l:"Removing",v:gutters.removing},
+                      {l:"Size",v:gutters.size},
+                      gutters.color&&{l:"New Color",v:gutters.color},
+                      {l:"Material",v:gutters.material},
+                      {l:"Style",v:gutters.style},
+                      gutters.linearFt&&{l:"Linear Feet",v:gutters.linearFt+" LF"},
+                      {l:"Remove DS",v:gutters.dsRemoving},
+                      {l:"DS Size",v:gutters.dsSize},
+                      gutters.dsColor&&{l:"DS Color",v:gutters.dsColor},
+                      {l:"DS Material",v:gutters.dsMaterial},
+                      {l:"DS Style",v:gutters.dsStyle},
+                      gutters.dsCount&&{l:"DS Count",v:gutters.dsCount},
+                    ].filter(Boolean).map((row,i)=>(
+                      <div key={i} className="rprow"><span className="rplbl">{row.l}</span><span className="rpval" style={{fontSize:13}}>{row.v}</span></div>
+                    ))}
+                  </div>
+                )}
+                {active.length>0 && (
+                  <div className="xblk">
+                    <div className="xttl">⬡ Xactimate Line Items</div>
+                    {active.map(c=><div key={c.id} className="xrow"><span className="xitem">{c.label}</span><span className="xqty">{counts[c.id]} {c.unit}</span></div>)}
+                  </div>
+                )}
+                {notes && <div className="rpblk"><div className="rpblk-ttl">Field Notes</div><div style={{fontSize:12,color:"#9ca3af",lineHeight:1.7}}>{notes}</div></div>}
+                <div className="action-row">
+                  <button className={`cpybtn${copied?" done":""}`} style={{flex:1}} onClick={copyText}>{copied?"✓ Copied":"Copy text"}</button>
+                  <button className="send-btn" onClick={()=>setReportTab("email")}>✉ Email Report</button>
+                </div>
+              </>
+            ))}
+
+            {/* Email sub-tab */}
+            {reportTab==="email" && (
+              <div className="panel">
+                <div className="panel-title">Send Inspection Report</div>
+                <div className="fg">
+                  <div className="fl">Sending to</div>
+                  <div style={{fontSize:12,color:"#e8640a",marginTop:2}}>{ejsConfig.myEmail||"— not configured, go to Setup —"}</div>
+                </div>
+                <div className="fg">
+                  <div className="fl">Additional recipients <span style={{color:"#4b5563"}}>(comma separated)</span></div>
+                  <input className="fi" style={{marginTop:4}} placeholder="adjuster@insurance.com, office@co.com" value={extraTo} onChange={e=>setExtraTo(e.target.value)}/>
+                </div>
+                <div style={{fontSize:11,color:"#6b7280",marginBottom:10,lineHeight:1.5}}>
+                  Subject: <span style={{color:"#ddd8ce"}}>Roof Inspection — {job.address||"No Address"} · {job.date}</span>
+                </div>
+                <button className="send-btn" style={{width:"100%",marginTop:0}} onClick={sendEmail} disabled={sending||!ejsConfig.serviceId}>
+                  {sending?"Sending...":"Send Report"}
+                </button>
+                {!ejsConfig.serviceId && <div style={{fontSize:10,color:"#e8640a",marginTop:8,textAlign:"center"}}>⚠ Go to the Setup tab to configure EmailJS first</div>}
+                {sendStatus && <div className={`send-status ${sendStatus.ok?"send-ok":"send-err"}`}>{sendStatus.ok?"✓ ":"⚠ "}{sendStatus.msg}</div>}
+              </div>
+            )}
+
+            {/* Settings sub-tab */}
+            {reportTab==="settings" && (
+              <div className="panel">
+                <div className="panel-title">EmailJS Setup</div>
+                <div className="setup-box">
+                  <div className="setup-title">One-time setup (5 min)</div>
+                  <div className="setup-step">1. Go to <a href="https://emailjs.com" target="_blank">emailjs.com</a> → create free account</div>
+                  <div className="setup-step">2. Add Email Service → connect your Elevation email → copy <strong>Service ID</strong></div>
+                  <div className="setup-step">3. Create Email Template → add <code style={{background:"#111318",padding:"1px 5px",borderRadius:3}}>{"{{html_body}}"}</code> in body → copy <strong>Template ID</strong></div>
+                  <div className="setup-step">4. Account → API Keys → copy <strong>Public Key</strong></div>
+                  <div className="setup-step">5. Paste all three below and you're done.</div>
+                </div>
+                {[{k:"myEmail",l:"Your Email Address",p:"you@elevation.com"},{k:"serviceId",l:"Service ID",p:"service_xxxxxxx"},{k:"templateId",l:"Template ID",p:"template_xxxxxxx"},{k:"publicKey",l:"Public Key",p:"xxxxxxxxxxxxxxxxxxxx"}].map(({k,l,p})=>(
+                  <div key={k} className="fg">
+                    <div className="fl">{l}</div>
+                    <input className="fi" placeholder={p} value={ejsConfig[k]||""} onChange={e=>setEjsConfig(c=>({...c,[k]:e.target.value}))}/>
+                  </div>
+                ))}
+                <div style={{fontSize:10,color:"#4b5563",marginTop:4}}>Note: refresh the page to reset these fields.</div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+    document.getElementById('loading').style.display = 'none';
+  </script>
+</body>
 </html>
