@@ -1,793 +1,1768 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
-  <meta name="theme-color" content="#111318"/>
-  <meta name="apple-mobile-web-app-capable" content="yes"/>
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
-  <meta name="apple-mobile-web-app-title" content="RoofLog"/>
-  <title>RoofLog</title>
-  <style>
-    *{box-sizing:border-box;margin:0;padding:0}
-    html,body{height:100%;background:#111318;overscroll-behavior:none}
-    #root{min-height:100vh}
-    #loading{position:fixed;inset:0;background:#111318;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;z-index:999}
-    #loading-logo{font-size:32px;letter-spacing:.1em;color:#e8640a;font-family:Impact,sans-serif}
-    #loading-bar{width:160px;height:3px;background:#252836;border-radius:2px;overflow:hidden}
-    #loading-fill{height:100%;background:#e8640a;border-radius:2px;animation:load 2s ease-in-out forwards}
-    #loading-msg{font-size:11px;color:#6b7280;font-family:monospace;letter-spacing:.1em}
-    @keyframes load{0%{width:0}60%{width:70%}100%{width:100%}}
-    #error-msg{display:none;position:fixed;inset:0;background:#111318;color:#e84a4a;font-family:monospace;font-size:12px;padding:30px;line-height:1.8}
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>FORGE Tracker</title>
+<style>
+:root{--bg:#0a0a0b;--surface:#111113;--surface2:#1a1a1e;--surface3:#222228;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);--text:#f0f0f0;--text2:#888;--text3:#555;--blue:#3b82f6;--blue-dim:rgba(59,130,246,0.15);--green:#22c55e;--green-dim:rgba(34,197,94,0.12);--amber:#f59e0b;--amber-dim:rgba(245,158,11,0.12);--red:#ef4444;--red-dim:rgba(239,68,68,0.12);--orange:#f97316;--orange-dim:rgba(249,115,22,0.12);--purple:#a855f7;--purple-dim:rgba(168,85,247,0.12);--teal:#14b8a6;--teal-dim:rgba(20,184,166,0.12);--plateau:rgba(245,158,11,0.18);--plateau-border:rgba(245,158,11,0.5)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:100}
+.nav-logo{font-size:20px;font-weight:700;letter-spacing:-0.5px;color:var(--blue)}
+.nav-sub{font-size:10px;color:var(--text3);letter-spacing:1px;text-transform:uppercase}
+.tabs{display:flex;gap:2px;padding:10px 14px 0;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab-btn{flex-shrink:0;padding:7px 13px;border:1px solid var(--border);border-radius:20px;background:transparent;color:var(--text2);font-size:11px;font-family:inherit;cursor:pointer;transition:all 0.2s;white-space:nowrap}
+.tab-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.section{display:none;padding:14px}.section.active{display:block}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-bottom:10px}
+.card-title{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:10px}
+.metrics{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.metric{background:var(--surface2);border-radius:10px;padding:10px 8px;text-align:center}
+.metric-val{font-size:19px;font-weight:700;margin-bottom:2px}
+.metric-label{font-size:9px;color:var(--text3);text-transform:uppercase;letter-spacing:0.5px}
+.row-input{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.row-input input{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;padding:9px 12px;color:var(--text);font-size:15px;font-family:inherit}
+.btn-primary{background:var(--blue);border:none;border-radius:10px;color:#fff;font-size:12px;font-weight:600;font-family:inherit;padding:9px 16px;cursor:pointer;white-space:nowrap}
+.btn-sm{background:transparent;border:1px solid var(--border2);border-radius:8px;color:var(--text2);font-size:11px;font-family:inherit;padding:6px 12px;cursor:pointer;margin-right:4px}
+.prog-track{height:7px;background:var(--surface3);border-radius:4px;overflow:hidden;margin:4px 0}
+.prog-fill{height:100%;border-radius:4px;transition:width 0.5s ease}
+.prog-labels{display:flex;justify-content:space-between;font-size:10px;color:var(--text3);margin-top:3px}
+.week-pills{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+.week-pill{padding:5px 11px;border:1px solid var(--border);border-radius:20px;font-size:11px;color:var(--text2);cursor:pointer;background:transparent;font-family:inherit}
+.week-pill.active{background:var(--blue-dim);border-color:var(--blue);color:var(--blue)}
+.wk-btn{flex-shrink:0;padding:6px 13px;border:1px solid var(--border);border-radius:20px;background:transparent;color:var(--text2);font-size:11px;font-family:inherit;cursor:pointer;white-space:nowrap;transition:all 0.2s}
+.wk-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.wk-btn.has-data{border-color:rgba(34,197,94,0.4);color:var(--green)}
+.wk-btn.active.has-data{background:var(--green);border-color:var(--green);color:#fff}
+.day-btn{flex:1;min-width:0;padding:10px 4px;border:none;border-bottom:3px solid transparent;background:transparent;color:var(--text3);font-size:10px;font-weight:600;font-family:inherit;cursor:pointer;text-align:center;text-transform:uppercase;letter-spacing:0.5px;transition:all 0.2s;white-space:nowrap}
+.day-btn.active{color:var(--blue);border-bottom-color:var(--blue);background:var(--blue-dim)}
+.day-btn.done{color:var(--green)}
+.day-btn.active.done{color:var(--green);border-bottom-color:var(--green);background:var(--green-dim)}
+.day-btn .day-dot-sm{display:block;width:5px;height:5px;border-radius:50%;margin:3px auto 0;background:transparent}
+.day-btn.done .day-dot-sm{background:var(--green)}
+.day-btn.active .day-dot-sm{background:var(--blue)}
+.day-btn.active.done .day-dot-sm{background:var(--green)}
+.phase-badge{display:inline-block;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;margin-bottom:12px}
+.workout-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.workout-header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid var(--border)}
+.workout-day-lbl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:0.8px}
+.workout-name{font-size:14px;font-weight:600;margin-top:2px}
+.btn-done{border:1px solid var(--border2);border-radius:8px;background:transparent;color:var(--text2);font-size:11px;font-family:inherit;padding:5px 11px;cursor:pointer}
+.btn-done.completed{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.cardio-banner{background:var(--teal-dim);border-left:3px solid var(--teal);padding:8px 14px;font-size:11px;color:#5eead4;border-bottom:1px solid var(--border)}
+.metcon-banner{background:rgba(239,68,68,0.08);border-left:3px solid var(--red);padding:12px 14px;border-bottom:1px solid var(--border)}
+.metcon-title{font-size:10px;font-weight:700;color:var(--red);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
+.metcon-desc{font-size:12px;color:var(--text2);line-height:1.6;margin-bottom:8px}
+.metcon-log-row{display:flex;gap:8px;align-items:center}
+.metcon-inp{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;padding:8px 12px;color:var(--text);font-size:14px;font-family:inherit;font-weight:700}
+.metcon-inp:focus{outline:none;border-color:var(--blue)}
+.metcon-best{font-size:10px;color:var(--green);margin-top:5px}
+.ex-row{padding:10px 14px;border-bottom:1px solid var(--border)}
+.ex-row:last-child{border-bottom:none}
+.ex-row.plateau{background:var(--plateau);border-left:3px solid var(--amber)}
+.ex-row.focus-muscle{border-left:3px solid var(--purple)}
+.ex-row.logged{border-left:3px solid var(--green)}
+.ex-row.squat-prog{border-left:3px solid var(--amber);background:rgba(245,158,11,0.05)}
+.ex-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+.ex-name{font-size:13px;font-weight:600;flex:1}
+.ex-meta{font-size:10px;color:var(--text3);margin-top:2px}
+.ex-note-s{font-size:10px;color:var(--text3);margin-top:2px;font-style:italic}
+.plateau-tag{display:flex;align-items:center;gap:3px;background:var(--amber-dim);border:1px solid var(--plateau-border);border-radius:6px;padding:3px 7px;font-size:9px;color:var(--amber);font-weight:600;white-space:nowrap;margin-left:6px;flex-shrink:0}
+.pdot{width:5px;height:5px;border-radius:50%;background:var(--amber);animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+.mtag{display:inline-block;padding:2px 6px;border-radius:5px;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;margin-right:3px;margin-top:3px}
+.ts{background:rgba(168,85,247,0.15);color:#c084fc;border:1px solid rgba(168,85,247,0.3)}
+.tt{background:rgba(239,68,68,0.12);color:#f87171;border:1px solid rgba(239,68,68,0.25)}
+.tb{background:rgba(59,130,246,0.15);color:#60a5fa;border:1px solid rgba(59,130,246,0.3)}
+.tc{background:rgba(34,197,94,0.1);color:#4ade80;border:1px solid rgba(34,197,94,0.2)}
+.tsq{background:rgba(245,158,11,0.15);color:#fbbf24;border:1px solid rgba(245,158,11,0.3)}
+.sets-container{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}
+.set-row{display:flex;align-items:center;gap:6px;background:var(--surface2);border-radius:10px;padding:8px 10px;border:2px solid transparent;transition:border-color 0.2s,background 0.2s}
+.set-row:focus-within{border-color:var(--blue);background:rgba(59,130,246,0.06)}
+.set-row.done-set{border-color:var(--green);background:rgba(34,197,94,0.06)}
+.set-row.pr-set{border-color:var(--green);background:var(--green-dim)}
+.set-num{font-size:10px;font-weight:700;color:var(--text3);width:32px;flex-shrink:0}
+.set-field{display:flex;flex-direction:column;align-items:center;flex:1}
+.set-field-lbl{font-size:9px;color:var(--text3);text-transform:uppercase;margin-bottom:3px}
+.adj-row{display:flex;align-items:center;gap:4px}
+.adj-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--border2);background:var(--surface3);color:var(--text);font-size:16px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;line-height:1;font-family:inherit}
+.adj-btn:active{background:var(--blue);color:#fff;border-color:var(--blue)}
+.prefill{color:var(--amber)!important;opacity:0.8}
+.set-val-display{min-width:44px;text-align:center;font-size:15px;font-weight:700;color:var(--text)}
+.set-sep{font-size:11px;color:var(--text3);flex-shrink:0;padding:0 2px}
+.set-target{font-size:9px;color:var(--text3);margin-top:3px;text-align:center}
+.set-target.beat{color:var(--green);font-weight:700}
+.pr-badge{font-size:9px;font-weight:700;color:var(--green);background:var(--green-dim);border:1px solid rgba(34,197,94,0.3);border-radius:4px;padding:1px 5px;margin-left:4px;flex-shrink:0}
+.note-toggle{font-size:10px;color:var(--blue);cursor:pointer;margin-top:6px;display:inline-block;padding:2px 0}
+.note-area{display:none;margin-top:6px}
+.note-area.open{display:block}
+.note-input{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:inherit;font-size:12px;padding:8px;resize:none;min-height:48px}
+.note-input:focus{outline:none;border-color:var(--blue)}
+.watch-card{background:var(--surface2);border:1px solid rgba(59,130,246,0.25);border-radius:14px;padding:14px;margin-bottom:10px}
+.watch-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.wg-item{text-align:center;background:var(--surface3);border-radius:8px;padding:8px 4px}
+.wg-val{font-size:15px;font-weight:700;color:var(--blue)}
+.wg-lbl{font-size:9px;color:var(--text3);text-transform:uppercase;margin-top:1px}
+.scan-btn{width:100%;border:none;border-radius:12px;color:#fff;font-size:13px;font-weight:700;font-family:inherit;padding:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px}
+.scan-btn:active{opacity:0.85;transform:scale(0.98)}
+.scan-result-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+.scan-result-row:last-child{border-bottom:none}
+.day-acc{background:var(--surface);border:1px solid var(--border);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.day-hdr{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;cursor:pointer}
+.day-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-right:10px}
+.day-name-t{font-size:13px;font-weight:600}
+.day-cal-t{font-size:11px;color:var(--text3)}
+.day-chev{font-size:11px;color:var(--text3);transition:transform 0.2s;margin-left:8px}
+.day-chev.open{transform:rotate(180deg)}
+.day-body{display:none;border-top:1px solid var(--border)}
+.day-body.open{display:block}
+.meal-row{padding:10px 14px;border-bottom:1px solid var(--border);display:flex;gap:10px;align-items:flex-start}
+.meal-row:last-of-type{border-bottom:none}
+.meal-chk{width:22px;height:22px;border-radius:50%;border:2px solid var(--border2);background:transparent;cursor:pointer;flex-shrink:0;margin-top:1px;transition:all 0.2s;display:flex;align-items:center;justify-content:center}
+.meal-chk.hit{background:var(--green);border-color:var(--green)}
+.meal-chk.hit::after{content:'checkmark';color:#fff;font-size:11px;font-weight:700}
+.meal-content{flex:1}
+.meal-time-l{font-size:10px;font-weight:600;color:var(--blue);text-transform:uppercase;letter-spacing:0.6px;margin-bottom:2px}
+.meal-food-t{font-size:12px;color:var(--text2);line-height:1.5;margin-bottom:3px}
+.pk-tag{display:inline-flex;align-items:center;gap:3px;background:var(--orange-dim);border:1px solid rgba(249,115,22,0.3);border-radius:5px;padding:2px 7px;font-size:10px;color:var(--orange);margin-bottom:3px}
+.meal-mac{display:flex;gap:6px;flex-wrap:wrap}
+.mm{font-size:10px;color:var(--text3)}
+.day-totals{display:flex;justify-content:space-between;padding:10px 14px;background:var(--surface2);flex-wrap:wrap;gap:6px}
+.dt-val{font-size:13px;font-weight:700}.dt-lbl{font-size:9px;color:var(--text3);text-transform:uppercase}
+.groc-section{margin-bottom:10px}
+.groc-sec-t{font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.8px;padding:6px 0;border-bottom:1px solid var(--border);margin-bottom:6px}
+.groc-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
+.groc-item:last-child{border-bottom:none}
+.groc-chks{display:flex;gap:5px;flex-shrink:0}
+.groc-chk{width:26px;height:26px;border-radius:6px;border:2px solid var(--border2);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;transition:all 0.2s}
+.groc-chk.listed{background:var(--orange-dim);border-color:var(--orange);color:var(--orange)}
+.groc-chk.bought{background:var(--green);border-color:var(--green);color:#fff}
+.groc-name{flex:1;font-size:13px}
+.groc-qty{font-size:11px;color:var(--text3);white-space:nowrap}
+.bought-t{text-decoration:line-through;color:var(--text3)}
+.rehab-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.rehab-item:last-child{border-bottom:none}
+.chk-btn{width:26px;height:26px;border-radius:50%;border:2px solid var(--border2);background:transparent;cursor:pointer;flex-shrink:0;transition:all 0.2s;display:flex;align-items:center;justify-content:center}
+.chk-btn.checked{background:var(--green);border-color:var(--green)}
+.chk-btn.checked::after{content:'checkmark';color:#fff;font-size:12px;font-weight:700}
+.supp-item{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+.supp-item:last-child{border-bottom:none}
+.supp-name{font-size:13px;font-weight:500}
+.supp-detail{font-size:10px;color:var(--text3);margin-top:2px}
+.prog-ex-sel{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:10px;color:var(--text);font-size:13px;font-family:inherit;padding:10px 12px;margin-bottom:10px}
+.ptable{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:14px}
+.ptable th{background:var(--surface2);color:var(--text2);font-size:10px;text-transform:uppercase;padding:8px 10px;text-align:left;font-weight:600}
+.ptable td{padding:8px 10px;border-bottom:1px solid var(--border);color:var(--text2)}
+.ptable tr:last-child td{border-bottom:none}
+.ptable .pv{color:var(--text);font-weight:600}
+.ptable .pr{color:var(--green);font-weight:700}
+.watch-hi{background:var(--surface2);border-radius:10px;padding:12px;margin-bottom:8px}
+.watch-hi-hdr{display:flex;justify-content:space-between;margin-bottom:8px;align-items:center}
+.watch-hi-date{font-size:11px;font-weight:600;color:var(--blue)}
+.watch-hi-type{font-size:10px;color:var(--text3)}
+.watch-hi-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:4px}
+.watch-hi-stat{text-align:center;background:var(--surface3);border-radius:6px;padding:6px 2px}
+.watch-hi-val{font-size:12px;font-weight:700;color:var(--blue)}
+.watch-hi-lbl{font-size:9px;color:var(--text3);text-transform:uppercase}
+.metcon-hi{background:var(--surface2);border-radius:10px;padding:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.metcon-hi-info{flex:1}
+.metcon-hi-name{font-size:12px;font-weight:600}
+.metcon-hi-date{font-size:10px;color:var(--text3);margin-top:2px}
+.metcon-hi-time{font-size:22px;font-weight:700;color:var(--red)}
+.metcon-hi-lbl{font-size:9px;color:var(--text3);text-align:right}
+.prog-sec-title{font-size:13px;font-weight:700;color:var(--text);margin:14px 0 8px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+.sp{padding:10px 0;border-bottom:1px solid var(--border)}.sp:last-child{border-bottom:none}
+.sp-name{font-size:12px;font-weight:600;color:var(--blue);margin-bottom:4px}
+.sp-chips{display:flex;gap:6px;flex-wrap:wrap}
+.sp-chip{font-size:10px;background:var(--surface2);border-radius:6px;padding:3px 8px;color:var(--text2)}
+.timer-row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.timer-disp{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--blue);flex:1}
+.tbtn{border:1px solid var(--border2);border-radius:8px;background:var(--surface2);color:var(--text);font-size:12px;font-family:inherit;padding:8px 14px;cursor:pointer}
+.tbtn.start{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+.tbtn.stop{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.alert{border-radius:10px;padding:10px 13px;font-size:12px;margin-bottom:10px;line-height:1.6}
+.ag{background:var(--green-dim);border:1px solid rgba(34,197,94,0.3);color:#86efac}
+.ab{background:var(--blue-dim);border:1px solid rgba(59,130,246,0.3);color:#93c5fd}
+.aa{background:var(--amber-dim);border:1px solid rgba(245,158,11,0.3);color:#fcd34d}
+.ao{background:var(--orange-dim);border:1px solid rgba(249,115,22,0.3);color:#fdba74}
+.legend{display:flex;align-items:center;gap:8px;background:var(--amber-dim);border:1px solid var(--plateau-border);border-radius:10px;padding:9px 13px;margin-bottom:12px;font-size:11px;color:var(--amber)}
+.mlegend{display:flex;flex-wrap:wrap;gap:5px;align-items:center;background:var(--purple-dim);border:1px solid rgba(168,85,247,0.3);border-radius:10px;padding:9px 13px;margin-bottom:12px}
+.hist-item{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px}.hist-item:last-child{border-bottom:none}
+.hdate{color:var(--text3)}.hval{font-weight:600}
+.hch{font-size:10px;padding:2px 6px;border-radius:5px}
+.up{background:var(--green-dim);color:var(--green)}.dn{background:var(--red-dim);color:var(--red)}.nc{background:var(--amber-dim);color:var(--amber)}
+.setting-row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}.setting-row:last-child{border-bottom:none}
+.setting-lbl{font-size:13px}.setting-sub{font-size:10px;color:var(--text3);margin-top:2px}
+select{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:12px;font-family:inherit;padding:6px 10px;cursor:pointer}
+.api-inp{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:inherit;font-size:12px;padding:10px;margin-top:6px}
+.sched-row{display:flex;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);gap:10px}
+.sched-row:last-child{border-bottom:none}
+.sched-day{font-size:11px;font-weight:600;width:32px;flex-shrink:0}
+.sched-badge{font-size:10px;padding:2px 8px;border-radius:10px;flex-shrink:0}
+
+/* ── REST TIMER ── */
+.rest-bar{position:fixed;top:0;left:0;right:0;z-index:999;background:rgba(10,10,11,0.97);border-bottom:3px solid var(--blue);padding:0;transform:translateY(-100%);transition:transform 0.25s ease;pointer-events:none;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.rest-bar.active{transform:translateY(0);pointer-events:all}
+.rest-bar-inner{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 8px}
+.rest-timer-num{font-size:42px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--blue);line-height:1;letter-spacing:-1px}
+.rest-timer-num.urgent{color:var(--amber);animation:pulse 0.5s infinite}
+.rest-timer-num.done{color:var(--green)}
+.rest-timer-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:2px}
+.rest-timer-next{font-size:11px;color:var(--text2);max-width:160px;text-align:right;line-height:1.4}
+.rest-timer-next span{color:var(--blue);font-weight:600}
+.rest-prog-wrap{height:3px;background:var(--surface3);width:100%}
+.rest-prog-fill{height:100%;background:var(--blue);transition:width 0.1s linear;border-radius:0}
+.rest-skip-btn{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text2);font-size:11px;font-family:inherit;padding:6px 12px;cursor:pointer;margin-left:8px;flex-shrink:0}
+.rest-add-btn{background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text2);font-size:11px;font-family:inherit;padding:6px 10px;cursor:pointer;flex-shrink:0}
+.rest-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;color:var(--blue);background:var(--blue-dim);border:1px solid rgba(59,130,246,0.3);border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:middle}
+
+/* ── ADD EXERCISE DROPDOWN ── */
+.add-ex-wrap{padding:10px 14px;border-top:1px solid var(--border)}
+.add-ex-toggle{display:flex;align-items:center;gap:8px;background:transparent;border:1px dashed var(--border2);border-radius:10px;color:var(--text3);font-size:12px;font-family:inherit;padding:10px 14px;width:100%;cursor:pointer;transition:all 0.2s}
+.add-ex-toggle:active{background:var(--surface2)}
+.add-ex-toggle.open{border-color:var(--blue);color:var(--blue);background:var(--blue-dim)}
+.add-ex-panel{display:none;margin-top:8px}
+.add-ex-panel.open{display:block}
+.add-ex-group{margin-bottom:8px}
+.add-ex-group-label{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:4px}
+.add-ex-select{width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:12px;font-family:inherit;padding:8px 10px;margin-bottom:6px}
+.add-ex-btn{background:var(--blue);border:none;border-radius:8px;color:#fff;font-size:12px;font-weight:600;font-family:inherit;padding:9px;width:100%;cursor:pointer}
+.custom-ex-row{display:flex;gap:6px;margin-bottom:6px}
+.custom-ex-inp{flex:1;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-size:12px;font-family:inherit;padding:8px 10px}
+.added-ex-row{background:rgba(59,130,246,0.06);border-left:3px solid var(--blue)}
+
+.ex-skip-btn{background:transparent;border:none;color:var(--text3);font-size:20px;cursor:pointer;padding:0;line-height:1;flex-shrink:0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;-webkit-tap-highlight-color:rgba(255,255,255,0.1)}
+.ex-skip-btn:active{background:var(--surface3);color:var(--red)}
+
+/* ── CONFIRM MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:2000;display:flex;align-items:flex-end;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);opacity:0;pointer-events:none;transition:opacity 0.2s}
+.modal-overlay.show{opacity:1;pointer-events:all}
+.modal-sheet{background:var(--surface);border-radius:18px 18px 0 0;padding:20px 16px 32px;width:100%;max-width:500px;transform:translateY(100%);transition:transform 0.25s ease}
+.modal-overlay.show .modal-sheet{transform:translateY(0)}
+.modal-title{font-size:14px;font-weight:600;color:var(--text);margin-bottom:6px;text-align:center}
+.modal-sub{font-size:12px;color:var(--text2);text-align:center;margin-bottom:20px;line-height:1.5}
+.modal-actions{display:flex;flex-direction:column;gap:8px}
+.modal-btn-red{background:var(--red-dim);border:1px solid var(--red);border-radius:12px;color:var(--red);font-size:14px;font-weight:600;font-family:inherit;padding:14px;cursor:pointer;width:100%}
+.modal-btn-cancel{background:var(--surface2);border:1px solid var(--border2);border-radius:12px;color:var(--text2);font-size:14px;font-weight:600;font-family:inherit;padding:14px;cursor:pointer;width:100%}
+</style>
 </head>
 <body>
-  <div id="loading">
-    <div id="loading-logo">ROOFLOG</div>
-    <div id="loading-bar"><div id="loading-fill"></div></div>
-    <div id="loading-msg">Loading app...</div>
+
+<div class="modal-overlay" id="skip-modal" onclick="closeSkipModal()">
+  <div class="modal-sheet" onclick="event.stopPropagation()">
+    <div class="modal-title" id="skip-modal-title">Remove exercise?</div>
+    <div class="modal-sub" id="skip-modal-sub">This exercise will be hidden from today's workout. Tap Restore to bring it back.</div>
+    <div class="modal-actions">
+      <button class="modal-btn-red" id="skip-modal-confirm" onclick="doSkip()">Remove from today</button>
+      <button class="modal-btn-cancel" onclick="closeSkipModal()">Cancel</button>
+    </div>
   </div>
-  <div id="error-msg"></div>
-  <div id="root"></div>
+</div>
 
-  <script>
-    window.onerror = function(msg, src, line, col, err) {
-      document.getElementById('loading').style.display='none';
-      var e = document.getElementById('error-msg');
-      e.style.display='block';
-      e.innerHTML = '<strong style="color:#e8640a;font-size:16px">RoofLog failed to load</strong><br><br>Error: ' + msg + '<br>Line: ' + line + '<br><br>Please try refreshing the page.';
-    };
-  </script>
+<div class="rest-bar" id="rest-bar">
+  <div class="rest-bar-inner">
+    <div>
+      <div class="rest-timer-label" id="rest-label">REST</div>
+      <div class="rest-timer-num" id="rest-num">1:30</div>
+    </div>
+    <div style="flex:1;margin:0 12px">
+      <div class="rest-prog-wrap"><div class="rest-prog-fill" id="rest-prog" style="width:100%"></div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
+      <div class="rest-timer-next" id="rest-next"></div>
+      <div style="display:flex;gap:6px">
+        <button class="rest-add-btn" onclick="restAdd30()">+30s</button>
+        <button class="rest-skip-btn" onclick="restSkip()">Skip ▶</button>
+      </div>
+    </div>
+  </div>
+  <div class="rest-prog-wrap"><div class="rest-prog-fill" id="rest-prog2" style="width:100%"></div></div>
+</div>
 
-  <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
-  <script src="https://unpkg.com/@babel/standalone@7.23.5/babel.min.js" crossorigin></script>
+<div class="nav">
+  <div><div class="nav-logo">FORGE</div><div class="nav-sub">PPL x2 - 8 Week</div></div>
+  <div style="text-align:right"><div style="font-size:13px;font-weight:600" id="nav-wt">215 lbs</div><div style="font-size:10px;color:var(--text3)">Current weight</div></div>
+</div>
+<div class="tabs">
+  <button class="tab-btn active" onclick="showTab('dash')">Dashboard</button>
+  <button class="tab-btn" onclick="showTab('str')">Strength</button>
+  <button class="tab-btn" onclick="showTab('meals')">Meals</button>
+  <button class="tab-btn" onclick="showTab('groc')">Grocery</button>
+  <button class="tab-btn" onclick="showTab('supp')">Supplements</button>
+  <button class="tab-btn" onclick="showTab('prog')">Progress</button>
+  <button class="tab-btn" onclick="showTab('rehab')">Knee rehab</button>
+  <button class="tab-btn" onclick="showTab('sauna')">Sauna</button>
+  <button class="tab-btn" onclick="showTab('cfg')">Settings</button>
+</div>
 
-  <script type="text/babel" data-presets="react">
-    const { useState } = React;
+<div id="tab-dash" class="section active">
+  <div class="alert ag"><strong>Week 2 complete</strong> · Push 1 Apr 15 · Pull 1 Apr 16 · Legs 1 Apr 17 · Week 3 begins Wednesday Apr 23</div>
+  <div class="metrics">
+    <div class="metric"><div class="metric-val" style="color:var(--blue)" id="dw">215</div><div class="metric-label">lbs now</div></div>
+    <div class="metric"><div class="metric-val" style="color:var(--green)" id="dl">0</div><div class="metric-label">lbs lost</div></div>
+    <div class="metric"><div class="metric-val" style="color:var(--amber)" id="dp">0</div><div class="metric-label">plateaus</div></div>
+  </div>
+  <div class="watch-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <div style="font-size:10px;font-weight:600;color:var(--blue);text-transform:uppercase;letter-spacing:0.8px">Strength - Latest</div>
+      <div style="font-size:10px;color:var(--text3)">Apr 9</div>
+    </div>
+    <div id="str-watch-content">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div><div style="font-size:13px;font-weight:600">Pull 1 - Back, Biceps and Rear Delts</div><div style="font-size:10px;color:var(--text3);margin-top:1px">5:49 AM to 6:49 AM - 1:00:08</div></div>
+        <div style="text-align:right"><div style="font-size:22px;font-weight:700;color:var(--green)">537</div><div style="font-size:9px;color:var(--text3)">ACTIVE CAL</div></div>
+      </div>
+      <div class="watch-grid">
+        <div class="wg-item"><div class="wg-val">660</div><div class="wg-lbl">Total cal</div></div>
+        <div class="wg-item"><div class="wg-val">121 bpm</div><div class="wg-lbl">Avg HR</div></div>
+        <div class="wg-item"><div class="wg-val">77-165</div><div class="wg-lbl">HR range</div></div>
+        <div class="wg-item"><div class="wg-val">1:00:08</div><div class="wg-lbl">Duration</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="watch-card" style="border-color:rgba(239,68,68,0.25)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+      <div style="font-size:10px;font-weight:600;color:var(--red);text-transform:uppercase;letter-spacing:0.8px">Metcon - Latest</div>
+      <div style="font-size:10px;color:var(--text3)">Apr 9</div>
+    </div>
+    <div id="met-watch-content">
+      <div style="font-size:13px;font-weight:600;margin-bottom:3px">Pull 1 Metcon - Week 1</div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:6px">3 rounds for time: 10 DB chest-supported rows, 15 KB swings, 200m row</div>
+      <div style="font-size:26px;font-weight:700;color:var(--red)">11:08 <span style="font-size:12px;color:var(--text3);font-weight:400">for time</span></div>
+      <div style="font-size:10px;color:var(--green);margin-top:3px">Beat this next Pull 1 session</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Scan watch data</div>
+    <button class="scan-btn" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6)" onclick="triggerScan('str')">&#9201; Scan Strength Screenshot</button>
+    <button class="scan-btn" style="background:linear-gradient(135deg,#991b1b,#ef4444);margin-top:0" onclick="triggerScan('met')">&#128293; Scan Metcon Screenshot</button>
+    <input type="file" id="wf-str" accept="image/*" style="display:none" onchange="handleWatchImg(event,'str')">
+    <input type="file" id="wf-met" accept="image/*" style="display:none" onchange="handleWatchImg(event,'met')">
+    <div id="scan-status" style="display:none;font-size:12px;text-align:center;padding:8px;color:var(--blue)"></div>
+    <div id="scan-result" style="display:none;margin-top:8px"></div>
+    <div style="font-size:10px;color:var(--text3);text-align:center;margin-top:6px">Start two separate Watch workouts - Strength then Metcon - for individual stats</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Weight log</div>
+    <div class="row-input"><input type="number" id="wi" placeholder="lbs" value="215" step="0.1"><button class="btn-primary" onclick="logWt()">Log</button></div>
+    <div class="prog-track"><div class="prog-fill" id="wp" style="width:0%;background:var(--blue)"></div></div>
+    <div class="prog-labels"><span>215 lbs start</span><span>Goal: 195 lbs</span></div>
+    <div id="wh" style="margin-top:10px"><div style="font-size:11px;color:var(--text3);text-align:center;padding:8px">No weight logs yet</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">This week</div>
+    <div class="sched-row"><div class="sched-day" style="color:var(--text3)">Sat Apr 19</div><div style="font-size:12px;flex:1;color:var(--text3)">REST + Sauna · recover both knees</div></div>
+    <div class="sched-row"><div class="sched-day" style="color:var(--blue)">Sun Apr 20</div><div style="font-size:12px;flex:1">Push 2 Wk2 - Heavy Chest Shoulders Arms</div></div>
+    <div class="sched-row"><div class="sched-day" style="color:var(--blue)">Mon Apr 21</div><div style="font-size:12px;flex:1">Pull 2 Wk2 - Heavy Back Bicep Peak</div></div>
+    <div class="sched-row"><div class="sched-day" style="color:var(--blue)">Tue Apr 22</div><div style="font-size:12px;flex:1">Legs 2 Wk2 - Glutes Single-Leg Squat</div></div>
+    <div class="sched-row"><div class="sched-day" style="color:var(--green);font-weight:700">Wed Apr 23</div><div style="font-size:12px;flex:1"><strong>WEEK 3 BEGINS</strong> · Push 1 Intensify</div><span class="sched-badge" style="background:var(--amber-dim);color:#fbbf24">Intensify phase</span></div>
+  </div>
+  <div class="card"><div class="card-title">Plateau alerts</div><div id="psumm"><div style="font-size:11px;color:var(--text3);padding:6px 0">Log more sessions to begin tracking.</div></div></div>
+</div>
 
-const COMPONENTS = [
-  { id:"roof_vent", label:"Roof Vent",  unit:"EA", icon:"⬡" },
-  { id:"pipe_jack", label:"Pipe Jack",  unit:"EA", icon:"◎" },
-  { id:"flue_pipe", label:"Flue Pipe",  unit:"EA", icon:"⌀" },
-  { id:"skylight",  label:"Skylight",   unit:"EA", icon:"◻" },
-  { id:"chimney",   label:"Chimney",    unit:"EA", icon:"▣" },
-  { id:"valley",    label:"Valley",     unit:"LF", icon:"⋀" },
-  { id:"flashing",  label:"Flashing",   unit:"LF", icon:"⌐" },
-];
+<div id="tab-str" class="section" style="padding:0">
+  <!-- WEEK SELECTOR ROW -->
+  <div style="position:sticky;top:44px;z-index:90;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 14px 0">
+    <div style="display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:10px" id="wk-bar">
+    </div>
+  </div>
+  <!-- DAY SELECTOR ROW -->
+  <div style="position:sticky;top:98px;z-index:89;background:var(--surface);border-bottom:1px solid var(--border);padding:0">
+    <div style="display:flex;overflow-x:auto;scrollbar-width:none" id="day-bar">
+    </div>
+  </div>
+  <!-- PHASE LABEL -->
+  <div style="padding:10px 14px 0" id="phase-lbl"></div>
+  <!-- WORKOUT CONTENT -->
+  <div style="padding:0 14px 14px" id="scont"></div>
+</div>
 
-const PITCH_MULT = {
-  "2/12":1.014,"3/12":1.031,"4/12":1.054,"5/12":1.083,
-  "6/12":1.118,"7/12":1.158,"8/12":1.202,"9/12":1.250,
-  "10/12":1.302,"11/12":1.357,"12/12":1.414,
+<div id="tab-meals" class="section">
+  <div class="ao alert">Tap circle to mark each meal hit - Primal Kitchen sauces on every meal</div>
+  <div style="margin-bottom:12px"><button class="btn-sm" onclick="toggleAll(true)">Expand all</button><button class="btn-sm" onclick="toggleAll(false)">Collapse all</button></div>
+  <div id="macc"></div>
+</div>
+
+<div id="tab-groc" class="section">
+  <div class="ab alert">First tap = added to grocery list (orange L) - Second tap = bought and home (green checkmark)</div>
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <div style="font-size:12px;color:var(--text2)"><span id="gc">0</span> listed / <span id="gb">0</span> bought</div>
+    <button class="btn-sm" onclick="clearGroc()">Clear all</button>
+  </div>
+  <div id="glist"></div>
+</div>
+
+<div id="tab-supp" class="section">
+  <div class="alert ag">Reminders set in your iPhone - 6:50 AM morning supps - 8:00 PM magnesium</div>
+  <div class="card"><div class="card-title">Morning - 6:50 AM</div><div id="supp-am"></div></div>
+  <div class="card"><div class="card-title">Evening - 8:00 PM</div><div id="supp-pm"></div></div>
+  <div style="text-align:center;margin-top:8px"><button class="btn-sm" onclick="resetSupps()">Reset today</button></div>
+</div>
+
+<div id="tab-prog" class="section">
+  <div class="prog-sec-title">Exercise progression</div>
+  <select class="prog-ex-sel" id="prog-ex-sel" onchange="renderExProg()"><option value="">Select an exercise to compare sessions...</option></select>
+  <div id="prog-ex-tbl"></div>
+  <div class="prog-sec-title">Metcon results</div>
+  <div id="prog-metcon"><div style="font-size:11px;color:var(--text3)">Log metcon times in the Strength tab to see comparisons here.</div></div>
+  <div class="prog-sec-title">Watch stats history</div>
+  <div id="prog-watch"><div style="font-size:11px;color:var(--text3)">Scan Watch screenshots on the Dashboard to build your history.</div></div>
+  <div class="prog-sec-title">Weekly summary</div>
+  <div id="prog-wk"><div style="font-size:11px;color:var(--text3)">Complete sessions to see weekly totals here.</div></div>
+</div>
+
+<div id="tab-rehab" class="section">
+  <div class="ab alert">Complete on all Legs days plus any day with knee discomfort - 10-12 min</div>
+  <div class="card"><div class="card-title">Daily knee protocol</div><div id="rlist"></div></div>
+  <div class="card">
+    <div class="card-title">Progress notes</div>
+    <textarea id="rnotes" style="width:100%;background:var(--surface2);border:1px solid var(--border2);border-radius:8px;color:var(--text);font-family:inherit;font-size:12px;padding:10px;min-height:75px;resize:vertical" placeholder="Note any pain, tightness, or improvement..."></textarea>
+    <button class="btn-primary" style="margin-top:8px;width:100%" onclick="saveNotes()">Save note</button>
+  </div>
+</div>
+
+<div id="tab-sauna" class="section">
+  <div class="aa alert">Saturday rest day is your primary sauna slot - also great after Legs days</div>
+  <div class="card">
+    <div class="card-title">Protocol by phase</div>
+    <div class="sp"><div class="sp-name">Weeks 1-2 Acclimation</div><div class="sp-chips"><span class="sp-chip">110-115F</span><span class="sp-chip">10-15 min</span><span class="sp-chip">3-4x/wk</span></div></div>
+    <div class="sp"><div class="sp-name">Weeks 3-4 Building</div><div class="sp-chips"><span class="sp-chip">120-130F</span><span class="sp-chip">15-20 min</span><span class="sp-chip">4-5x/wk</span></div></div>
+    <div class="sp"><div class="sp-name">Weeks 5-6 Therapeutic</div><div class="sp-chips"><span class="sp-chip">130-140F</span><span class="sp-chip">20-30 min</span><span class="sp-chip">5-6x/wk</span></div></div>
+    <div class="sp"><div class="sp-name">Weeks 7-8 Full protocol</div><div class="sp-chips"><span class="sp-chip">130-150F</span><span class="sp-chip">25-35 min</span><span class="sp-chip">5-7x/wk</span></div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Sauna timer</div>
+    <div class="timer-row"><div class="timer-disp" id="st">00:00</div><button class="tbtn start" id="sb" onclick="toggleSauna()">Start</button><button class="tbtn" onclick="resetSauna()">Reset</button></div>
+    <div style="font-size:10px;color:var(--text3);margin-top:8px">Hydrate 16 oz before. Target 20-25 min once acclimated.</div>
+  </div>
+</div>
+
+<div id="tab-cfg" class="section">
+  <div class="card">
+    <div class="card-title">Watch scan API key</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:6px;line-height:1.7">Get key at <strong style="color:var(--text)">console.anthropic.com</strong> - Add $5 credit - fractions of a cent per scan</div>
+    <input type="password" id="api-key-input" class="api-inp" placeholder="sk-ant-..." oninput="saveApiKey()">
+    <div id="api-key-status" style="font-size:11px;margin-top:6px;color:var(--text3)">No API key saved</div>
+  </div>
+  <div class="card">
+    <div class="card-title">Plateau detection</div>
+    <div class="setting-row"><div><div class="setting-lbl">Sessions before alert</div><div class="setting-sub">No weight or rep improvement</div></div><select id="pt" onchange="updPlat()"><option value="2">2 sessions</option><option value="3" selected>3 sessions</option><option value="4">4 sessions</option><option value="5">5 sessions</option></select></div>
+    <div class="setting-row"><div><div class="setting-lbl">Sensitivity</div><div class="setting-sub">Strict = weight OR reps - Lenient = both must stall</div></div><select id="ps" onchange="updPlat()"><option value="strict">Strict</option><option value="lenient" selected>Lenient</option></select></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Update this app</div>
+    <div style="font-size:12px;line-height:2;color:var(--text2)">
+      <div>1. Get updated file from Claude</div>
+      <div>2. Go to github.com/jjcustom/forge-app</div>
+      <div>3. Click index.html then pencil icon</div>
+      <div>4. Ctrl+A delete paste new code commit</div>
+      <div style="color:var(--green);margin-top:4px">Vercel redeploys in 20 sec. Your data stays safe.</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Reset all data</div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Clears all logs. Day 1 and 2 data will be re-injected.</div>
+    <button onclick="resetAll()" style="background:var(--red-dim);border:1px solid var(--red);border-radius:8px;color:var(--red);font-size:12px;font-family:inherit;padding:8px 16px;cursor:pointer">Reset all data</button>
+  </div>
+</div>
+
+<script>
+
+const EX_LIBRARY = {
+  'Compound / Full Body': [
+    'Barbell Romanian deadlift','Barbell deadlift','Barbell bent-over row','Barbell power clean',
+    'KB swing','KB goblet squat','Barbell box squat','Barbell squat to parallel',
+    'Ring row','Weighted ring pull-up','Barbell hip thrust','Glute bridge floor',
+    'DB walking lunges','Box step-up DB in hands','DB Bulgarian split squat',
+  ],
+  'Chest': [
+    'Barbell bench press','Incline DB press','DB flat press','Close-grip barbell press',
+    'Push-up','Close-grip push-up','Plyo box tricep dip',
+  ],
+  'Shoulders': [
+    'DB shoulder press','DB Arnold press','Seated DB shoulder press',
+    'Cable lateral raise','DB lateral raise','Cable rear delt fly',
+    'DB rear delt fly bent-over','Cable face pull','DB reverse fly standing',
+    'Barbell push press',
+  ],
+  'Triceps': [
+    'Cable tricep pushdown straight bar','Cable tricep pushdown rope',
+    'Cable overhead tricep extension','EZ bar skull crusher',
+    'DB overhead tricep extension','Tricep bench dip','DB tricep kickback',
+  ],
+  'Biceps': [
+    'Cable bicep curl','EZ bar bicep curl','DB hammer curl',
+    'Cable hammer curl','Incline DB curl','EZ bar preacher curl bench as pad',
+  ],
+  'Back / Lats': [
+    'Straight arm lat pulldown','DB single-arm row','Chest-supported DB row',
+    'Barbell bent-over row heavier','DB shrug','Nordic curl negative',
+  ],
+  'Legs / Glutes': [
+    'Barbell Romanian deadlift','Barbell RDL heavier','Single-leg RDL with DB',
+    'Single-leg RDL bodyweight','Barbell hip thrust','Glute bridge floor',
+    'KB goblet squat','DB goblet squat heavier','Box step-up controlled',
+    'Standing calf raise','Single-leg calf raise','DB walking lunges',
+    'DB Bulgarian split squat','Nordic curl negative','Barbell box squat',
+  ],
+  'Rehab / Accessory': [
+    'Terminal knee extension TKE','Straight leg raise SLR','Clamshell',
+    'Glute bridge','VMO quad set','Ankle pump and circles',
+    'Standing hip abduction','Heel slide','Dead bug','Plank',
+  ],
 };
 
-const SHAPES = [
-  { id:"rect",  label:"Rectangle",      desc:"Standard slope",          fields:["Length (ft)","Width (ft)"] },
-  { id:"rtri",  label:"Right Triangle", desc:"Corner cut / rake end",   fields:["Base (ft)","Height (ft)"] },
-  { id:"tri",   label:"Triangle",       desc:"Hip end — 3 sides",       fields:["Side A (ft)","Side B (ft)","Side C (ft)"] },
-  { id:"trap",  label:"Trapezoid",      desc:"Valley facet — unequal",  fields:["Top (ft)","Bottom (ft)","Height (ft)"] },
-  { id:"irreg", label:"Irregular",      desc:"Any polygon — plot points",fields:[] },
+const SUGGEST={
+  "Barbell bench press":{wt:155,reps:10},"Incline DB press":{wt:55,reps:12},"DB shoulder press":{wt:50,reps:11},
+  "DB lateral raise":{wt:20,reps:15},"DB rear delt fly bent-over":{wt:15,reps:15},"Tricep bench dip":{wt:10,reps:18},
+  "Close-grip barbell press":{wt:115,reps:11},"DB tricep kickback":{wt:22,reps:12},"EZ bar skull crusher":{wt:70,reps:10},
+  "DB overhead tricep extension":{wt:32,reps:12},"DB Arnold press":{wt:42,reps:10},"DB incline press":{wt:52,reps:10},
+  "Plyo box tricep dip":{wt:0,reps:12},"Close-grip push-up":{wt:0,reps:12},
+  "Barbell bent-over row":{wt:125,reps:10},"DB single-arm row":{wt:55,reps:10},"Ring row feet elevated":{wt:0,reps:10},
+  "DB rear delt fly bent over":{wt:20,reps:15},"EZ bar bicep curl":{wt:50,reps:12},"DB hammer curl":{wt:27,reps:12},
+  "DB reverse fly standing":{wt:12,reps:15},"Barbell deadlift":{wt:195,reps:7},
+  "Weighted ring pull-up or band-assisted":{wt:0,reps:6},"Incline DB curl":{wt:27,reps:12},
+  "EZ bar preacher curl bench as pad":{wt:60,reps:10},"DB shrug":{wt:65,reps:15},
+  "KB goblet squat":{wt:30,reps:12},"DB goblet squat heavier":{wt:50,reps:10},
+  "Barbell box squat":{wt:105,reps:8},"Barbell Romanian deadlift":{wt:145,reps:11},
+  "Barbell hip thrust":{wt:145,reps:13},"Single-leg RDL bodyweight":{wt:0,reps:10},
+  "Box step-up controlled":{wt:0,reps:8},"Standing calf raise":{wt:0,reps:18},
+  "DB walking lunges":{wt:35,reps:12},"DB Bulgarian split squat":{wt:35,reps:8},
+  "Single-leg calf raise":{wt:0,reps:15},"Nordic curl negative":{wt:0,reps:5},
+  "Barbell squat to parallel":{wt:125,reps:7},
+  "Cable lateral raise":{wt:15,reps:12},
+  "Cable rear delt fly":{wt:12,reps:15},
+  "Cable tricep pushdown straight bar":{wt:40,reps:12},
+  "Cable tricep pushdown rope":{wt:35,reps:12},
+  "Cable overhead tricep extension":{wt:30,reps:12},
+  "Cable face pull":{wt:25,reps:15},
+  "Cable bicep curl":{wt:40,reps:12},
+  "Cable hammer curl":{wt:30,reps:12},
+  "Straight arm lat pulldown":{wt:35,reps:12}
+};
+
+const PH=[
+  {label:"Foundation",color:"#3b82f6",weeks:[1,2],days:[
+    {day:"Wednesday",type:"Push",name:"Push 1 - Chest, Shoulders and Triceps",color:"#3b82f6",
+     cardio:"Row or assault bike - 12 min easy",
+     metcon:{type:"For time",desc:"3 rounds: 10 KB swings, 8 push-ups, 200m row",wk1best:""},
+     exercises:[
+      {n:"Barbell bench press",eq:"Barbell+bench",sets:4,reps:"8-10",m:"compound"},
+      {n:"Incline DB press",eq:"Adj DBs+bench",sets:3,reps:"12",m:"compound"},
+      {n:"DB shoulder press",eq:"Adj DBs",sets:3,reps:"10-12",m:"shoulder"},
+      {n:"DB lateral raise",eq:"Adj DBs",sets:3,reps:"15",m:"shoulder",note:"2 sec descent - control beats momentum"},
+      {n:"DB rear delt fly bent-over",eq:"Adj DBs",sets:3,reps:"15",m:"shoulder",note:"Chest on incline bench - strict form"},
+      {n:"Tricep bench dip",eq:"Plyo box+plate",sets:3,reps:"15-20",m:"tricep",note:"Plate on lap for added resistance"},
+      {n:"Close-grip barbell press",eq:"Barbell+bench",sets:3,reps:"10-12",m:"tricep",note:"Elbows tucked in - tricep focus"},
+      {n:"DB tricep kickback",eq:"Adj DBs",sets:3,reps:"12-15",m:"tricep",note:"Elbow locked high - full extension"},
+    ]},
+    {day:"Thursday",type:"Pull",name:"Pull 1 - Back, Biceps and Rear Delts",color:"#14b8a6",
+     cardio:"Concept 2 row - 12 min steady 22-24 stroke rate",
+     metcon:{type:"For time",desc:"3 rounds: 10 DB chest-supported rows, 15 KB swings, 200m row",wk1best:"11:08"},
+     exercises:[
+      {n:"Barbell bent-over row",eq:"Barbell",sets:4,reps:"8-10",m:"compound"},
+      {n:"DB single-arm row",eq:"Adj DBs+bench",sets:3,reps:"10/side",m:"compound"},
+      {n:"Ring row feet elevated",eq:"Gymnastic rings",sets:3,reps:"10-12",m:"compound"},
+      {n:"DB rear delt fly bent-over",eq:"Adj DBs",sets:3,reps:"15",m:"shoulder",note:"Slight bend in elbow - do not swing"},
+      {n:"EZ bar bicep curl",eq:"EZ curl bar",sets:3,reps:"12-15",m:"bicep"},
+      {n:"DB hammer curl",eq:"Adj DBs",sets:3,reps:"12",m:"bicep",note:"Neutral grip - builds brachialis thickness"},
+      {n:"DB reverse fly standing",eq:"Adj DBs",sets:3,reps:"15",m:"shoulder",note:"Pull DBs back and up - replaces face pull"},
+    ]},
+    {day:"Friday",type:"Legs",name:"Legs 1 - Hinge, Glutes and Squat Intro",color:"#a855f7",
+     cardio:"Assault bike - 10 min easy low resistance knee-safe",
+     metcon:{type:"AMRAP 12 min",desc:"10 KB swings, 8 box step-ups, 200m row",wk1best:""},
+     exercises:[
+      {n:"KB goblet squat",eq:"Kettlebell",sets:3,reps:"12",m:"squat",note:"WK 1-2: Light KB quarter to half depth only - relearn pattern safely"},
+      {n:"Barbell Romanian deadlift",eq:"Barbell",sets:4,reps:"10-12",m:"compound"},
+      {n:"Barbell hip thrust",eq:"Barbell+bench",sets:4,reps:"12-15",m:"compound"},
+      {n:"Single-leg RDL bodyweight",eq:"Bodyweight",sets:3,reps:"10/leg",m:"compound"},
+      {n:"Box step-up controlled",eq:"Plyo box",sets:3,reps:"8/leg",m:"compound",note:"Low box - controlled descent protect the knee"},
+      {n:"Standing calf raise",eq:"Barbell or BW",sets:3,reps:"15-20",m:null},
+      {n:"Knee rehab circuit",eq:"Light band+mat",sets:1,reps:"See rehab tab",m:null},
+    ]},
+    {day:"Saturday",type:"Push",name:"Push 2 - Heavy Chest, Shoulder Detail and Arms",color:"#3b82f6",
+     cardio:"Assault bike - 15 min moderate pace",
+     metcon:{type:"For time",desc:"3 rounds: 12 KB swings, 10 push-ups, 15 cal bike",wk1best:""},
+     exercises:[
+      {n:"Barbell bench press heavier",eq:"Barbell+bench",sets:4,reps:"6-8",m:"compound"},
+      {n:"DB incline press",eq:"Adj DBs+bench",sets:4,reps:"10",m:"compound"},
+      {n:"DB Arnold press",eq:"Adj DBs",sets:3,reps:"10",m:"shoulder",note:"Rotate palms out at top - full shoulder activation"},
+      {n:"DB lateral raise",eq:"Adj DBs",sets:3,reps:"15",m:"shoulder"},
+      {n:"EZ bar skull crusher",eq:"EZ curl bar",sets:3,reps:"10-12",m:"tricep"},
+      {n:"DB overhead tricep extension",eq:"Adj DBs",sets:3,reps:"12",m:"tricep",note:"Both hands on one DB - long head focus"},
+      {n:"Close-grip push-up",eq:"Bodyweight",sets:3,reps:"max",m:"tricep",note:"Superset after overhead ext - no rest"},
+    ]},
+    {day:"Monday",type:"Pull",name:"Pull 2 - Heavy Back, Bicep Peak and Grip",color:"#14b8a6",
+     cardio:"Row 15 min",
+     metcon:{type:"AMRAP 15 min",desc:"10 ring rows, 12 KB swings, 250m row",wk1best:""},
+     exercises:[
+      {n:"Barbell deadlift",eq:"Barbell",sets:4,reps:"6-8",m:"compound"},
+      {n:"Barbell bent-over row heavier",eq:"Barbell",sets:4,reps:"6-8",m:"compound"},
+      {n:"Weighted ring pull-up or band-assisted",eq:"Rings or rig+band",sets:3,reps:"5-8",m:"compound"},
+      {n:"EZ bar bicep curl",eq:"EZ curl bar",sets:3,reps:"10-12",m:"bicep"},
+      {n:"Incline DB curl",eq:"Adj DBs+bench",sets:3,reps:"12",m:"bicep",note:"Full stretch at bottom - best for bicep peak"},
+      {n:"DB rear delt fly bent-over",eq:"Adj DBs",sets:3,reps:"15",m:"shoulder"},
+      {n:"DB shrug",eq:"Adj DBs",sets:3,reps:"15",m:"compound",note:"Slow and controlled - trap development"},
+    ]},
+    {day:"Tuesday",type:"Legs",name:"Legs 2 - Glutes, Single-Leg and Squat Intro",color:"#a855f7",
+     cardio:"Walk only wk 1-2 - 20 min easy",
+     metcon:{type:"AMRAP 12 min",desc:"10 barbell hip thrusts, 8 DB walking lunges each leg, 200m row",wk1best:""},
+     exercises:[
+      {n:"KB goblet squat",eq:"Kettlebell",sets:3,reps:"12",m:"squat",note:"WK 1-2: Light KB quarter to half depth - focus on form not weight"},
+      {n:"Barbell hip thrust",eq:"Barbell+bench",sets:5,reps:"10-12",m:"compound",note:"Primary glute builder - go heavy here"},
+      {n:"Single-leg RDL with DB",eq:"Adj DBs",sets:3,reps:"10/leg",m:"compound"},
+      {n:"DB walking lunges",eq:"Adj DBs",sets:3,reps:"12/leg",m:"compound"},
+      {n:"Box step-up DB in hands",eq:"Plyo box+DBs",sets:3,reps:"10/leg",m:"compound"},
+      {n:"Single-leg calf raise",eq:"Bodyweight",sets:3,reps:"15/leg",m:null},
+      {n:"Knee rehab circuit",eq:"Light band+mat",sets:1,reps:"See rehab tab",m:null},
+    ]},
+  ]},
+  {label:"Intensify",color:"#f59e0b",weeks:[3,4],days:[
+    {day:"Wednesday",type:"Push",name:"Push 1 - Intensify + Cable",color:"#3b82f6",cardio:"Row or bike - 15 min increased intensity",metcon:{type:"For time",desc:"3 rounds: 12 KB swings, 10 push-ups, 200m row",wk1best:""},exercises:[
+      {n:"Barbell bench press",eq:"Barbell+bench",sets:4,reps:"8-10",m:"compound"},
+      {n:"Incline DB press",eq:"Adj DBs+bench",sets:4,reps:"10",m:"compound"},
+      {n:"DB shoulder press",eq:"Adj DBs",sets:4,reps:"10-12",m:"shoulder"},
+      {n:"Cable lateral raise",eq:"Pulley+single handle",sets:4,reps:"12-15",m:"shoulder",note:"CABLE UPGRADE - constant tension full range beats DB lateral raise"},
+      {n:"Cable rear delt fly",eq:"Pulley+single handle",sets:3,reps:"12-15",m:"shoulder",note:"Cross-body cable - squeeze at full extension"},
+      {n:"EZ bar skull crusher",eq:"EZ curl bar",sets:3,reps:"10-12",m:"tricep"},
+      {n:"Cable tricep pushdown straight bar",eq:"Pulley+straight bar",sets:3,reps:"12-15",m:"tricep",note:"CABLE UPGRADE - constant tension crushes the tricep"},
+      {n:"Cable overhead tricep extension",eq:"Pulley+rope",sets:3,reps:"12",m:"tricep",note:"Rope attachment - best long head builder in the program"},
+    ]},
+    {day:"Thursday",type:"Pull",name:"Pull 1 - Intensify + Cable",color:"#14b8a6",cardio:"Row 15 min - track 500m splits",metcon:{type:"For time",desc:"3 rounds: 12 DB chest-supported rows, 15 KB swings, 250m row",wk1best:""},exercises:[
+      {n:"Barbell bent-over row",eq:"Barbell",sets:4,reps:"8-10",m:"compound"},
+      {n:"DB single-arm row heavier",eq:"Adj DBs+bench",sets:4,reps:"10/side",m:"compound"},
+      {n:"Weighted ring row",eq:"Gymnastic rings+plate",sets:3,reps:"10",m:"compound"},
+      {n:"Cable face pull",eq:"Pulley+rope",sets:4,reps:"15",m:"shoulder",note:"CABLE UPGRADE - rope at face height pull apart - rotator cuff + rear delt"},
+      {n:"Cable bicep curl",eq:"Pulley+straight bar",sets:4,reps:"10-12",m:"bicep",note:"CABLE UPGRADE - constant tension peak contraction"},
+      {n:"Cable hammer curl",eq:"Pulley+rope",sets:3,reps:"12",m:"bicep",note:"Rope neutral grip - hits brachialis harder than DB"},
+      {n:"Straight arm lat pulldown",eq:"Pulley+straight bar",sets:3,reps:"12-15",m:"compound",note:"CABLE UPGRADE - best lat isolation in the program - arms straight pull down to hips"},
+    ]},
+    {day:"Friday",type:"Legs",name:"Legs 1 - Intensify + Box Squat",color:"#a855f7",cardio:"Assault bike - 12 min moderate",metcon:{type:"AMRAP 15 min",desc:"12 KB swings, 10 box step-ups, 8 DB goblet squats, 200m row",wk1best:""},exercises:[
+      {n:"DB goblet squat heavier",eq:"Adj DBs",sets:4,reps:"10",m:"squat",note:"WK 3-4: Heavier DB increase depth gradually"},
+      {n:"Barbell box squat",eq:"Barbell+plyo box",sets:3,reps:"8",m:"squat",note:"WK 3-4 INTRO: Sit to box pause drive up - box controls depth safely"},
+      {n:"Barbell Romanian deadlift heavier",eq:"Barbell",sets:4,reps:"8-10",m:"compound"},
+      {n:"Barbell hip thrust heavier",eq:"Barbell+bench",sets:4,reps:"10-12",m:"compound"},
+      {n:"Single-leg RDL with DB",eq:"Adj DBs",sets:3,reps:"10/leg",m:"compound"},
+      {n:"Nordic curl negative",eq:"Pull-up rig",sets:3,reps:"5",m:"compound",note:"Eccentric only - builds knee resilience"},
+      {n:"Knee rehab circuit",eq:"Light band+mat",sets:1,reps:"See rehab tab",m:null},
+    ]},
+    {day:"Saturday",type:"Push",name:"Push 2 - Intensify + Cable",color:"#3b82f6",cardio:"Assault bike - 15 min 30 sec hard 30 sec easy",metcon:{type:"For time",desc:"3 rounds: 15 KB swings, 12 push-ups, 20 cal bike",wk1best:""},exercises:[
+      {n:"Barbell bench press heavier",eq:"Barbell+bench",sets:5,reps:"6-8",m:"compound"},
+      {n:"DB incline press",eq:"Adj DBs+bench",sets:4,reps:"8-10",m:"compound"},
+      {n:"DB Arnold press",eq:"Adj DBs",sets:4,reps:"10",m:"shoulder",note:"Palms in at bottom rotate out at top"},
+      {n:"Cable lateral raise",eq:"Pulley+single handle",sets:4,reps:"12 each side",m:"shoulder",note:"Single arm - full constant tension through entire rep"},
+      {n:"EZ bar skull crusher",eq:"EZ curl bar",sets:4,reps:"8-10",m:"tricep"},
+      {n:"Cable tricep pushdown rope",eq:"Pulley+rope",sets:4,reps:"12",m:"tricep",note:"Rope - split at bottom flare hands out for peak contraction"},
+      {n:"Cable overhead tricep extension",eq:"Pulley+rope",sets:3,reps:"12",m:"tricep",note:"Face away from pulley overhead - long head stretch"},
+    ]},
+    {day:"Monday",type:"Pull",name:"Pull 2 - Intensify + Cable",color:"#14b8a6",cardio:"Walk/Run 20 min - 3 min run 1 min walk",metcon:{type:"AMRAP 15 min",desc:"10 ring rows, 15 KB swings, 12 cable curls, 250m row",wk1best:""},exercises:[
+      {n:"Barbell deadlift heavier",eq:"Barbell",sets:4,reps:"5-6",m:"compound"},
+      {n:"Barbell bent-over row heavier",eq:"Barbell",sets:5,reps:"6-8",m:"compound"},
+      {n:"Weighted ring pull-up",eq:"Rings",sets:4,reps:"5-6",m:"compound"},
+      {n:"Straight arm lat pulldown",eq:"Pulley+straight bar",sets:3,reps:"12-15",m:"compound",note:"Arms locked straight - pure lat isolation"},
+      {n:"Cable bicep curl",eq:"Pulley+straight bar",sets:4,reps:"10-12",m:"bicep",note:"Constant tension - better peak than EZ bar"},
+      {n:"Cable face pull",eq:"Pulley+rope",sets:3,reps:"15",m:"shoulder",note:"Rope at face height - rear delt and rotator cuff"},
+      {n:"DB shrug heavier",eq:"Adj DBs",sets:3,reps:"12",m:"compound",note:"Slow hold at top for 2 sec"},
+    ]},
+    {day:"Tuesday",type:"Legs",name:"Legs 2 - Intensify + Box Squat",color:"#a855f7",cardio:"Walk/Run 25 min - 3 min run 1 min walk",metcon:{type:"AMRAP 15 min",desc:"10 barbell hip thrusts, 8 Bulgarian split squats each leg, 200m row",wk1best:""},exercises:[
+      {n:"DB goblet squat heavier",eq:"Adj DBs",sets:3,reps:"10",m:"squat",note:"WK 3-4: Push depth further stay controlled"},
+      {n:"Barbell box squat",eq:"Barbell+plyo box",sets:4,reps:"8",m:"squat",note:"WK 3-4: Add weight vs first session - own the pattern"},
+      {n:"Barbell hip thrust heavier",eq:"Barbell+bench",sets:5,reps:"8-10",m:"compound"},
+      {n:"DB Bulgarian split squat",eq:"Adj DBs+plyo box",sets:3,reps:"8/leg",m:"compound",note:"Rear foot elevated - deep stretch"},
+      {n:"Single-leg RDL with DB",eq:"Adj DBs",sets:4,reps:"10/leg",m:"compound"},
+      {n:"Single-leg calf raise weighted",eq:"DB",sets:3,reps:"15/leg",m:null},
+      {n:"Knee rehab circuit",eq:"Light band+mat",sets:1,reps:"See rehab tab",m:null},
+    ]},
+  ]},
+  {label:"Peak Volume",color:"#ef4444",weeks:[5,6],days:[
+    {day:"Wednesday",type:"Push",name:"Push 1 - Peak Volume + Cable",color:"#3b82f6",cardio:"Row 15 min or 20 min easy run",metcon:{type:"For time",desc:"4 rounds: 12 KB swings, 10 push-ups, 200m row",wk1best:""},exercises:[
+      {n:"Barbell bench press",eq:"Barbell+bench",sets:5,reps:"6-8",m:"compound"},
+      {n:"Incline DB press",eq:"Adj DBs+bench",sets:4,reps:"8-10",m:"compound"},
+      {n:"Seated DB shoulder press",eq:"Adj DBs+bench",sets:4,reps:"10",m:"shoulder",note:"Seated = pure isolation no leg drive"},
+      {n:"Cable lateral raise",eq:"Pulley+single handle",sets:4,reps:"12 each side",m:"shoulder",note:"Go heavier than DB version - constant tension"},
+      {n:"Cable rear delt fly",eq:"Pulley+single handle",sets:3,reps:"15 each side",m:"shoulder",note:"Low pulley cross-body - best rear delt isolation"},
+      {n:"EZ bar skull crusher",eq:"EZ curl bar",sets:4,reps:"8-10",m:"tricep"},
+      {n:"Cable tricep pushdown rope",eq:"Pulley+rope",sets:4,reps:"12",m:"tricep",note:"Rope - split hands at bottom for max contraction"},
+      {n:"Cable overhead tricep extension",eq:"Pulley+rope",sets:3,reps:"10",m:"tricep",note:"Face away from pulley - long head fully stretched"},
+    ]},
+    {day:"Thursday",type:"Pull",name:"Pull 1 - Peak Volume + Cable",color:"#14b8a6",cardio:"Row 20 min - track 500m splits beat last week",metcon:{type:"For time",desc:"4 rounds: 12 DB chest-supported rows, 15 KB swings, 250m row",wk1best:""},exercises:[
+      {n:"Barbell bent-over row",eq:"Barbell",sets:5,reps:"6-8",m:"compound"},
+      {n:"Chest-supported DB row",eq:"Adj DBs+bench",sets:4,reps:"10",m:"compound",note:"Bench at low incline - removes lower back fatigue"},
+      {n:"Weighted ring pull-up",eq:"Rings",sets:4,reps:"max",m:"compound"},
+      {n:"Straight arm lat pulldown",eq:"Pulley+straight bar",sets:4,reps:"12-15",m:"compound",note:"Arms straight locked - pull bar to hips - pure lat"},
+      {n:"Cable face pull",eq:"Pulley+rope",sets:4,reps:"15",m:"shoulder",note:"Rope at eye level - pull to forehead split hands apart"},
+      {n:"Cable bicep curl",eq:"Pulley+straight bar",sets:4,reps:"10-12",m:"bicep",note:"Lean slightly back - full stretch at bottom"},
+      {n:"Cable hammer curl",eq:"Pulley+rope",sets:3,reps:"12",m:"bicep",note:"Rope neutral grip - peaks the brachialis"},
+    ]},
+    {day:"Friday",type:"Legs",name:"Legs 1 - Peak Volume + Barbell Box Squat",color:"#a855f7",cardio:"Assault bike 12 min 20 sec max 40 sec easy",metcon:{type:"AMRAP 20 min",desc:"15 KB swings, 10 box squats, 10 box step-ups, 250m row",wk1best:""},exercises:[
+      {n:"Barbell box squat heavier",eq:"Barbell+plyo box",sets:4,reps:"6-8",m:"squat",note:"WK 5-6: Load heavy box controls depth drive through heels"},
+      {n:"Barbell deadlift heavy",eq:"Barbell",sets:5,reps:"5",m:"compound"},
+      {n:"Barbell hip thrust heavy",eq:"Barbell+bench",sets:5,reps:"8-10",m:"compound"},
+      {n:"Single-leg RDL with barbell",eq:"Barbell",sets:3,reps:"8/leg",m:"compound"},
+      {n:"Nordic curl negative",eq:"Pull-up rig",sets:4,reps:"6",m:"compound"},
+      {n:"Box step-up heavy",eq:"Plyo box+DBs",sets:3,reps:"10/leg",m:"compound"},
+      {n:"Knee rehab circuit",eq:"Light band+mat",sets:1,reps:"See rehab tab",m:null},
+    ]},
+    {day:"Saturday",type:"Push",name:"Push 2 - Peak Volume + Cable",color:"#3b82f6",cardio:"Assault bike 20 min 1 min hard 1 min easy",metcon:{type:"For time",desc:"4 rounds: 15 KB swings, 12 push-ups, 25 cal bike",wk1best:""},exercises:[
+      {n:"Barbell bench press near peak",eq:"Barbell+bench",sets:5,reps:"5-6",m:"compound"},
+      {n:"DB incline press",eq:"Adj DBs+bench",sets:4,reps:"8",m:"compound"},
+      {n:"DB Arnold press",eq:"Adj DBs",sets:4,reps:"10",m:"shoulder",note:"Full range palms in at bottom out at top"},
+      {n:"Cable lateral raise",eq:"Pulley+single handle",sets:4,reps:"12 each side",m:"shoulder",note:"Max weight you can control - beat last week"},
+      {n:"Cable rear delt fly",eq:"Pulley+single handle",sets:3,reps:"15 each side",m:"shoulder",note:"Low pulley cross-body - squeeze at full extension"},
+      {n:"EZ bar skull crusher",eq:"EZ curl bar",sets:4,reps:"8",m:"tricep"},
+      {n:"Cable tricep pushdown straight bar",eq:"Pulley+straight bar",sets:4,reps:"10-12",m:"tricep",note:"Heavy as possible with full lockout"},
+      {n:"Cable overhead tricep extension",eq:"Pulley+rope",sets:4,reps:"10",m:"tricep",note:"Face away - overhead stretch - destroys the long head"},
+    ]},
+    {day:"Monday",type:"Pull",name:"Pull 2 - Peak Volume + Cable",color:"#14b8a6",cardio:"Run 25 min easy continuous",metcon:{type:"AMRAP 20 min",desc:"10 ring rows, 15 KB swings, 10 cable curls, 300m row",wk1best:""},exercises:[
+      {n:"Barbell deadlift heavy",eq:"Barbell",sets:5,reps:"4-5",m:"compound"},
+      {n:"Barbell bent-over row heavy",eq:"Barbell",sets:5,reps:"5-6",m:"compound"},
+      {n:"Weighted ring pull-up",eq:"Rings",sets:4,reps:"5",m:"compound"},
+      {n:"Straight arm lat pulldown",eq:"Pulley+straight bar",sets:4,reps:"12",m:"compound",note:"Heavy - arms locked - pull to hips - feel the lat stretch"},
+      {n:"Cable bicep curl",eq:"Pulley+straight bar",sets:4,reps:"10",m:"bicep",note:"Go heavier than week 3-4"},
+      {n:"Cable hammer curl",eq:"Pulley+rope",sets:3,reps:"12",m:"bicep",note:"Rope neutral grip superset with cable curl"},
+      {n:"Cable face pull",eq:"Pulley+rope",sets:4,reps:"15",m:"shoulder",note:"Heavy weight - pull rope apart at face height"},
+    ]},
+    {day:"Tuesday",type:"Legs",name:"Legs 2 - Peak Volume + Barbell Box Squat",color:"#a855f7",cardio:"Run 30-35 min easy long slow distance",metcon:{type:"AMRAP 20 min",desc:"10 barbell hip thrusts, 8 Bulgarian split squats each leg, 8 box squats, 200m row",wk1best:""},exercises:[
+      {n:"Barbell box squat heavier",eq:"Barbell+plyo box",sets:4,reps:"6-8",m:"squat",note:"WK 5-6: Match or beat Wednesday weight - own this movement"},
+      {n:"Barbell hip thrust heavy",eq:"Barbell+bench",sets:5,reps:"8",m:"compound"},
+      {n:"DB Bulgarian split squat heavier",eq:"Adj DBs+plyo box",sets:4,reps:"8/leg",m:"compound"},
+      {n:"Single-leg RDL with barbell",eq:"Barbell",sets:3,reps:"8/leg",m:"compound"},
+      {n:"Nordic curl negative",eq:"Pull-up rig",sets:4,reps:"6",m:"compound"},
+      {n:"Single-leg calf raise weighted",eq:"DB",sets:3,reps:"15/leg",m:null},
+      {n:"Knee rehab circuit",eq:"Light band+mat",sets:1,reps:"See rehab tab",m:null},
+    ]},
+  ]},
+  {label:"Peak and Shred",color:"#a855f7",weeks:[7,8],days:[
+    {day:"Wednesday",type:"Push",name:"Push 1 - Peak and Shred + Cable",color:"#3b82f6",cardio:"Row or run 20 min match or beat last week",metcon:{type:"For time",desc:"5 rounds: 12 KB swings, 10 push-ups, 200m row",wk1best:""},exercises:[
+      {n:"Barbell bench press near 1RM",eq:"Barbell+bench",sets:5,reps:"3-5",m:"compound"},
+      {n:"Incline DB press heavy",eq:"Adj DBs+bench",sets:4,reps:"8",m:"compound"},
+      {n:"DB Arnold press",eq:"Adj DBs",sets:4,reps:"10",m:"shoulder",note:"Peak shoulder detail - own this movement"},
+      {n:"Cable lateral raise",eq:"Pulley+single handle",sets:5,reps:"12 each side",m:"shoulder",note:"Heaviest cable lateral raise yet - full ROM constant tension"},
+      {n:"Cable rear delt fly",eq:"Pulley+single handle",sets:4,reps:"15 each side",m:"shoulder",note:"Low pulley - rear delt peak contraction"},
+      {n:"EZ bar skull crusher",eq:"EZ curl bar",sets:4,reps:"8-10",m:"tricep"},
+      {n:"Cable tricep pushdown rope",eq:"Pulley+rope",sets:5,reps:"12",m:"tricep",note:"Heaviest pushdown yet - split at bottom flare hands"},
+      {n:"Cable overhead tricep extension",eq:"Pulley+rope",sets:4,reps:"10",m:"tricep",note:"Long head finisher - full stretch overhead"},
+    ]},
+    {day:"Thursday",type:"Pull",name:"Pull 1 - Peak and Shred + Cable",color:"#14b8a6",cardio:"Row 20 min all-out effort",metcon:{type:"For time",desc:"5 rounds: 10 ring rows, 15 KB swings, 200m row",wk1best:""},exercises:[
+      {n:"Barbell bent-over row near max",eq:"Barbell",sets:5,reps:"4-5",m:"compound"},
+      {n:"Chest-supported DB row heavy",eq:"Adj DBs+bench",sets:4,reps:"8",m:"compound"},
+      {n:"Weighted ring pull-up",eq:"Rings",sets:5,reps:"5",m:"compound"},
+      {n:"Straight arm lat pulldown",eq:"Pulley+straight bar",sets:5,reps:"12",m:"compound",note:"Heaviest yet - arms locked straight - pure lat peak"},
+      {n:"Cable face pull",eq:"Pulley+rope",sets:4,reps:"15",m:"shoulder",note:"Heavy rope face pull - shoulder health + rear delt"},
+      {n:"Cable bicep curl",eq:"Pulley+straight bar",sets:5,reps:"10",m:"bicep",note:"Peak week - go as heavy as form allows"},
+      {n:"Cable hammer curl",eq:"Pulley+rope",sets:4,reps:"12",m:"bicep",note:"Rope superset after cable curl - no rest"},
+    ]},
+    {day:"Friday",type:"Legs",name:"Legs 1 - Peak and Shred + Barbell Squat",color:"#a855f7",cardio:"Assault bike 15 min max effort intervals",metcon:{type:"AMRAP 25 min",desc:"20 cal bike, 15 KB swings, 10 barbell squats, 12 box step-ups",wk1best:""},exercises:[
+      {n:"Barbell squat to parallel",eq:"Barbell+rig",sets:4,reps:"6-8",m:"squat",note:"WK 7-8: First real squat - stop at thighs parallel no below parallel yet"},
+      {n:"Barbell deadlift near 1RM",eq:"Barbell",sets:5,reps:"3",m:"compound"},
+      {n:"Barbell hip thrust heavy",eq:"Barbell+bench",sets:5,reps:"6-8",m:"compound"},
+      {n:"Single-leg RDL heavy",eq:"Adj DBs",sets:3,reps:"8/leg",m:"compound"},
+      {n:"Nordic curl negative",eq:"Pull-up rig",sets:4,reps:"6",m:"compound"},
+      {n:"Box step-up heavy",eq:"Plyo box+DBs",sets:3,reps:"10/leg",m:"compound"},
+      {n:"Knee rehab circuit",eq:"Light band+mat",sets:1,reps:"See rehab tab",m:null},
+    ]},
+    {day:"Saturday",type:"Push",name:"Push 2 - Peak and Shred + Cable",color:"#3b82f6",cardio:"Assault bike 20 min AMRAP max calories",metcon:{type:"For time",desc:"5 rounds: 15 KB swings, 12 push-ups, 25 cal bike",wk1best:""},exercises:[
+      {n:"Barbell bench press near 1RM",eq:"Barbell+bench",sets:5,reps:"3-4",m:"compound"},
+      {n:"DB incline press heavy",eq:"Adj DBs+bench",sets:4,reps:"6-8",m:"compound"},
+      {n:"DB Arnold press",eq:"Adj DBs",sets:4,reps:"8",m:"shoulder",note:"Peak week - own every rep"},
+      {n:"Cable lateral raise",eq:"Pulley+single handle",sets:5,reps:"12 each side",m:"shoulder",note:"Program peak - heaviest cable lateral raise"},
+      {n:"Cable rear delt fly",eq:"Pulley+single handle",sets:4,reps:"15 each side",m:"shoulder",note:"Low pulley - maximum rear delt isolation"},
+      {n:"EZ bar skull crusher",eq:"EZ curl bar",sets:5,reps:"6-8",m:"tricep"},
+      {n:"Cable tricep pushdown rope",eq:"Pulley+rope",sets:5,reps:"10-12",m:"tricep",note:"Peak program - heaviest pushdown - split at bottom"},
+      {n:"Cable overhead tricep extension",eq:"Pulley+rope",sets:4,reps:"10",m:"tricep",note:"Final long head session of the program"},
+    ]},
+    {day:"Monday",type:"Pull",name:"Pull 2 - Peak and Shred + Cable",color:"#14b8a6",cardio:"Run 35-40 min easy half marathon prep",metcon:{type:"AMRAP 25 min",desc:"10 ring rows, 15 KB swings, 12 cable curls, 300m row",wk1best:""},exercises:[
+      {n:"Barbell deadlift near 1RM",eq:"Barbell",sets:5,reps:"3",m:"compound"},
+      {n:"Barbell bent-over row heavy",eq:"Barbell",sets:5,reps:"4-5",m:"compound"},
+      {n:"Weighted ring pull-up",eq:"Rings",sets:5,reps:"max",m:"compound"},
+      {n:"Straight arm lat pulldown",eq:"Pulley+straight bar",sets:5,reps:"12",m:"compound",note:"Program peak lat isolation - heaviest yet"},
+      {n:"Cable bicep curl",eq:"Pulley+straight bar",sets:5,reps:"10",m:"bicep",note:"Peak bicep session - constant tension to failure"},
+      {n:"Cable hammer curl",eq:"Pulley+rope",sets:4,reps:"12",m:"bicep",note:"Rope - neutral grip - superset after cable curl"},
+      {n:"Cable face pull",eq:"Pulley+rope",sets:4,reps:"15",m:"shoulder",note:"Final face pull of program - heavy rope at eye level"},
+    ]},
+    {day:"Tuesday",type:"Legs",name:"Legs 2 - Peak and Shred + Barbell Squat",color:"#a855f7",cardio:"Long run 45-60 min easy half marathon base",metcon:{type:"AMRAP 25 min",desc:"10 barbell squats, 15 KB swings, 10 Bulgarian split squats each leg, 200m row",wk1best:""},exercises:[
+      {n:"Barbell squat to parallel",eq:"Barbell+rig",sets:4,reps:"6-8",m:"squat",note:"WK 7-8: Add weight if knee feels strong - listen to your body"},
+      {n:"Barbell hip thrust near max",eq:"Barbell+bench",sets:5,reps:"6-8",m:"compound"},
+      {n:"DB Bulgarian split squat heavy",eq:"Adj DBs+plyo box",sets:4,reps:"6-8/leg",m:"compound"},
+      {n:"Barbell RDL heavy",eq:"Barbell",sets:4,reps:"6-8",m:"compound"},
+      {n:"Nordic curl negative",eq:"Pull-up rig",sets:4,reps:"6",m:"compound"},
+      {n:"Single-leg calf raise weighted",eq:"DB",sets:3,reps:"15/leg",m:null},
+      {n:"Knee rehab circuit",eq:"Light band+mat",sets:1,reps:"See rehab tab",m:null},
+    ]},
+  ]}
 ];
 
-function calcFlatArea(shape, vals) {
-  const n = s => parseFloat(s) || 0;
-  if (shape === "rect")  { const [l,w]=vals.map(n); return l&&w ? l*w : null; }
-  if (shape === "rtri")  { const [b,h]=vals.map(n); return b&&h ? 0.5*b*h : null; }
-  if (shape === "tri")   { const [a,b,c]=vals.map(n); if(!a||!b||!c) return null; const s=(a+b+c)/2; const a2=s*(s-a)*(s-b)*(s-c); return a2>0?Math.sqrt(a2):null; }
-  if (shape === "trap")  { const [t,b,h]=vals.map(n); return t&&b&&h ? 0.5*(t+b)*h : null; }
-  return null;
-}
+const MTAGS={shoulder:'ts',tricep:'tt',bicep:'tb',compound:'tc',squat:'tsq'};
+const MLBLS={shoulder:'Shoulder',tricep:'Tricep',bicep:'Bicep',compound:'Compound',squat:'Squat'};
+const DAYCOLS={Push:'#3b82f6',Pull:'#14b8a6',Legs:'#a855f7'};
 
-const TABS = ["JOB","COMPONENTS","MEASURE","GUTTERS","REPORT"];
+const D1={
+  "Wednesday__Barbell bench press":[{wt:"155",reps:"10"},{wt:"155",reps:"10"},{wt:"155",reps:"9"},{wt:"155",reps:"8"}],
+  "Wednesday__Incline DB press":[{wt:"55",reps:"12"},{wt:"55",reps:"12"},{wt:"55",reps:"11"}],
+  "Wednesday__DB shoulder press":[{wt:"50",reps:"11"},{wt:"50",reps:"10"},{wt:"50",reps:"9"}],
+  "Wednesday__DB lateral raise":[{wt:"20",reps:"15"},{wt:"20",reps:"15"},{wt:"20",reps:"15"}],
+  "Wednesday__Tricep bench dip":[{wt:"10",reps:"20"},{wt:"10",reps:"18"},{wt:"10",reps:"15"}],
+  "Wednesday__Close-grip barbell press":[{wt:"115",reps:"12"},{wt:"115",reps:"11"},{wt:"115",reps:"10"}],
+};
 
-const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:#111318}
-.app{min-height:100vh;background:#111318;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;max-width:480px;margin:0 auto;padding-bottom:90px}
-.hdr{background:#111318;border-bottom:2px solid #e8640a;padding:16px 20px 0;position:sticky;top:0;z-index:20}
-.hdr-top{display:flex;align-items:center;gap:10px;margin-bottom:14px}
-.logo{font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:.1em;color:#e8640a;line-height:1}
-.job-addr{font-size:11px;color:#6b7280;letter-spacing:.06em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.tabs{display:flex}
-.tab{flex:1;padding:10px 0;background:transparent;border:none;border-bottom:3px solid transparent;color:#4b5563;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.14em;cursor:pointer;transition:all .15s}
-.tab.on{color:#e8640a;border-bottom-color:#e8640a}
-.sec{padding:20px}
-.lbl{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#4b5563;margin-bottom:12px}
-.fg{margin-bottom:14px}
-.fl{font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:#6b7280;margin-bottom:5px}
-.fi{background:#191c24;border:1px solid #252836;border-radius:4px;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;font-size:13px;padding:10px 12px;width:100%;outline:none;transition:border-color .15s}
-.fi:focus{border-color:#e8640a}
-.frow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.cc{background:#191c24;border:1px solid #252836;border-radius:6px;padding:14px 12px 12px;cursor:pointer;transition:border-color .1s,transform .1s;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-.cc.on{border-color:#e8640a;background:#1e1a14}
-.cc:active{transform:scale(.95)}
-.ci{font-size:16px;opacity:.5;margin-bottom:6px}
-.cn{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;margin-bottom:10px}
-.cb{display:flex;align-items:flex-end;justify-content:space-between}
-.cnum{font-size:30px;font-weight:600;color:#3a3d4a;line-height:1}
-.cnum.on{color:#e8640a}
-.cunit{font-size:9px;color:#4b5563;letter-spacing:.1em;margin-bottom:4px}
-.mbtn{background:transparent;border:1px solid #252836;border-radius:3px;color:#6b7280;width:22px;height:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:15px;flex-shrink:0}
-.crow{display:flex;gap:8px;margin-top:14px}
-.ci2{flex:1;background:#191c24;border:1px solid #252836;border-radius:4px;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;font-size:12px;padding:10px 12px;outline:none}
-.cadd{background:#1e1a14;border:1px solid #e8640a;border-radius:4px;color:#e8640a;font-family:'IBM Plex Mono',monospace;font-size:11px;padding:10px 14px;cursor:pointer;white-space:nowrap}
-.pc{background:#191c24;border:1px solid #252836;border-radius:6px;padding:14px;margin-bottom:10px}
-.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
-.plbl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#6b7280}
-.pinputs{display:grid;gap:8px;margin-bottom:10px}
-.pinputs.cols2{grid-template-columns:1fr 1fr}
-.pinputs.cols3{grid-template-columns:1fr 1fr 1fr}
-.pres{background:#141a0f;border:1px solid #3a5a1a;border-radius:3px;padding:7px 12px;font-size:12px;color:#7dc247;text-align:right;letter-spacing:.05em}
-.tbar{background:#1e1a14;border:1px solid #e8640a;border-radius:6px;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
-.tlbl{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6b7280}
-.tval{font-family:'Bebas Neue',sans-serif;font-size:40px;color:#e8640a;line-height:1}
-.apbtn{background:transparent;border:1px dashed #252836;border-radius:6px;color:#4b5563;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;padding:12px;width:100%;cursor:pointer;margin-top:4px}
-.dbtn{background:transparent;border:none;color:#3a3d4a;cursor:pointer;font-size:15px;padding:2px 6px}
-.nta{background:#191c24;border:1px solid #252836;border-radius:4px;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;font-size:13px;padding:12px;width:100%;resize:vertical;outline:none;min-height:100px;line-height:1.6}
-.nta:focus{border-color:#e8640a}
-.rphdr{background:#1e1a14;border:1px solid #e8640a;border-radius:6px;padding:16px 18px;margin-bottom:18px}
-.rpjob{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:.08em;color:#e8640a}
-.rpmeta{font-size:11px;color:#6b7280;margin-top:2px}
-.rpblk{margin-bottom:20px}
-.rpblk-ttl{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#e8640a;border-bottom:1px solid #252836;padding-bottom:6px;margin-bottom:10px}
-.rprow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid #1a1d26}
-.rprow:last-child{border-bottom:none}
-.rplbl{font-size:12px;color:#9ca3af}
-.rpval{font-size:15px;font-weight:600;color:#ddd8ce}
-.rpunit{font-size:9px;color:#4b5563;margin-left:4px}
-.xblk{background:#191c24;border:1px solid #252836;border-radius:6px;padding:14px 16px;margin-bottom:18px}
-.xttl{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#7dc247;margin-bottom:12px}
-.xrow{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #1a1d26;font-size:12px}
-.xrow:last-child{border-bottom:none}
-.xitem{color:#9ca3af}
-.xqty{color:#7dc247;font-weight:600;min-width:60px;text-align:right}
-.cpybtn{background:transparent;border:1px solid #252836;border-radius:4px;color:#6b7280;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;padding:10px 14px;cursor:pointer;transition:all .15s}
-.cpybtn.done{border-color:#7dc247;color:#7dc247}
-.empty{color:#3a3d4a;text-align:center;padding:40px 0;font-size:12px;letter-spacing:.08em}
-.dvd{border:none;border-top:1px solid #1a1d26;margin:18px 0}
-.sel{background:#191c24;border:1px solid #252836;border-radius:4px;color:#ddd8ce;font-family:'IBM Plex Mono',monospace;font-size:13px;padding:10px 12px;width:100%;outline:none}
-.sel:focus{border-color:#e8640a}
-.addr-row{display:flex;gap:8px;align-items:flex-end}
-.addr-row .fi{flex:1;min-width:0}
-.loc-btn{background:#1e1a14;border:1px solid #e8640a;border-radius:4px;color:#e8640a;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.06em;padding:10px;cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all .15s;line-height:1.4;text-align:center}
-.loc-btn:disabled{border-color:#2a2d38;color:#3a3d4a;cursor:default}
-.loc-err{font-size:10px;color:#e84a4a;margin-top:6px;letter-spacing:.04em}
-.loc-ok{font-size:10px;color:#7dc247;margin-top:6px;letter-spacing:.04em}
-.shape-pills{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
-.shape-pill{background:#191c24;border:1px solid #252836;border-radius:20px;color:#6b7280;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.06em;padding:5px 12px;cursor:pointer;transition:all .15s;white-space:nowrap}
-.shape-pill.on{background:#1e1a14;border-color:#e8640a;color:#e8640a}
-.shape-desc{font-size:10px;color:#4b5563;margin-bottom:10px;letter-spacing:.04em}
-.irr-pt-row{display:flex;align-items:center;gap:6px;margin-bottom:6px}
-.irr-pt-label{font-size:10px;color:#6b7280;min-width:18px;text-align:right}
-.irr-pt-inputs{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1}
-.irr-add-btn{background:transparent;border:1px dashed #252836;border-radius:4px;color:#4b5563;font-family:'IBM Plex Mono',monospace;font-size:10px;padding:7px;width:100%;cursor:pointer;margin-bottom:8px}
-.irr-hint{font-size:10px;color:#4b5563;line-height:1.5;margin-bottom:8px}
-.pitch-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.pitch-row .fl{margin-bottom:0;flex-shrink:0}
-.pitch-row .sel{flex:1}
-.action-row{display:flex;gap:8px;margin-top:8px}
-.send-btn{background:#e8640a;border:none;border-radius:6px;color:#111318;font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;letter-spacing:.1em;padding:13px 14px;cursor:pointer;transition:opacity .15s;white-space:nowrap}
-.send-btn:disabled{opacity:.4;cursor:default}
-.send-status{font-size:11px;margin-top:8px;text-align:center;letter-spacing:.04em}
-.send-ok{color:#7dc247}
-.send-err{color:#e84a4a}
-.panel{background:#191c24;border:1px solid #252836;border-radius:6px;padding:16px;margin-top:12px}
-.panel-title{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#6b7280;margin-bottom:14px}
-.setup-box{background:#141a0f;border:1px solid #3a5a1a;border-radius:6px;padding:14px;margin-bottom:14px}
-.setup-title{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:#7dc247;margin-bottom:10px}
-.setup-step{font-size:11px;color:#9ca3af;line-height:1.8;margin-bottom:2px}
-.setup-step a{color:#e8640a;text-decoration:none}
-.subtabs{display:flex;gap:6px;margin-bottom:0}
-.subtab{flex:1;background:transparent;border:1px solid #252836;border-radius:4px;color:#4b5563;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.1em;padding:8px 4px;cursor:pointer;transition:all .15s;text-align:center}
-.subtab.on{background:#1e1a14;border-color:#e8640a;color:#e8640a}
-`;
+const D2={
+  "Thursday__Barbell bent-over row":[{wt:"115",reps:"12"},{wt:"125",reps:"8"},{wt:"125",reps:"10"},{wt:"125",reps:"10"}],
+  "Thursday__DB single-arm row":[{wt:"55",reps:"10"},{wt:"55",reps:"10"},{wt:"55",reps:"10"}],
+  "Thursday__Ring row feet elevated":[{wt:"0",reps:"10"},{wt:"0",reps:"10"},{wt:"0",reps:"11"}],
+  "Thursday__DB rear delt fly bent-over":[{wt:"20",reps:"15"},{wt:"22",reps:"15"},{wt:"22",reps:"15"}],
+  "Thursday__EZ bar bicep curl":[{wt:"40",reps:"12"},{wt:"50",reps:"12"},{wt:"50",reps:"12"}],
+  "Thursday__DB hammer curl":[{wt:"25",reps:"12"},{wt:"25",reps:"12"},{wt:"30",reps:"12"}],
+  "Thursday__DB reverse fly standing":[{wt:"15",reps:"15"},{wt:"15",reps:"15"},{wt:"15",reps:"15"}],
+};
 
-function IrregularPlane({ plane, onUpdate }) {
-  const pts = plane.points && plane.points.length >= 3 ? plane.points : [{x:"",y:""},{x:"",y:""},{x:"",y:""}];
-  const updPt = (i,ax,v) => { const p=pts.map((pt,j)=>j===i?{...pt,[ax]:v}:pt); onUpdate("points",p); };
-  const addPt = () => onUpdate("points",[...pts,{x:"",y:""}]);
-  const remPt = (i) => { if(pts.length>3) onUpdate("points",pts.filter((_,j)=>j!==i)); };
-  const coords = pts.map(p=>[parseFloat(p.x)||0,parseFloat(p.y)||0]);
-  const allFilled = pts.every(p=>p.x!==""&&p.y!=="");
-  let area = null;
-  if (allFilled && pts.length>=3) {
-    let sum=0;
-    for(let i=0;i<coords.length;i++){const j=(i+1)%coords.length;sum+=coords[i][0]*coords[j][1]-coords[j][0]*coords[i][1];}
-    area=Math.abs(sum)/2;
-  }
-  const mult = PITCH_MULT[plane.pitch]||1;
-  const sq = area ? ((area*mult)/100).toFixed(2) : null;
-  return (
-    <div>
-      <div className="irr-hint">Enter X/Y coordinates for each corner in order around the perimeter (feet).</div>
-      <div style={{display:"grid",gridTemplateColumns:"auto 1fr",gap:"0 6px",alignItems:"center",marginBottom:8}}>
-        <span style={{fontSize:9,color:"#4b5563",textTransform:"uppercase",textAlign:"right",paddingRight:4}}>#</span>
-        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:6}}>
-          <span style={{fontSize:9,color:"#4b5563",textTransform:"uppercase"}}>X (ft)</span>
-          <span style={{fontSize:9,color:"#4b5563",textTransform:"uppercase"}}>Y (ft)</span>
-        </div>
-      </div>
-      {pts.map((pt,i)=>(
-        <div key={i} className="irr-pt-row">
-          <span className="irr-pt-label">{i+1}</span>
-          <div className="irr-pt-inputs">
-            <input className="fi" type="number" inputMode="decimal" placeholder="0" value={pt.x} onChange={e=>updPt(i,"x",e.target.value)}/>
-            <input className="fi" type="number" inputMode="decimal" placeholder="0" value={pt.y} onChange={e=>updPt(i,"y",e.target.value)}/>
-          </div>
-          {pts.length>3 && <button className="dbtn" style={{fontSize:13}} onClick={()=>remPt(i)}>✕</button>}
-        </div>
-      ))}
-      <button className="irr-add-btn" onClick={addPt}>+ Add point</button>
-      {sq && <div className="pres">{sq} SQ (pitch-adjusted)</div>}
-      {allFilled && !sq && <div style={{fontSize:10,color:"#e84a4a",marginTop:4}}>Check coordinates</div>}
-    </div>
-  );
-}
+const D3={
+  "Tuesday__KB goblet squat":[{wt:"53",reps:"12"},{wt:"53",reps:"12"},{wt:"53",reps:"12"}],
+  "Tuesday__Barbell hip thrust":[{wt:"155",reps:"12"},{wt:"175",reps:"12"},{wt:"175",reps:"12"},{wt:"205",reps:"12"},{wt:"215",reps:"12"}],
+  "Tuesday__Single-leg RDL with DB":[{wt:"70",reps:"10"},{wt:"100",reps:"10"},{wt:"90",reps:"10"}],
+  "Tuesday__DB walking lunges":[{wt:"50",reps:"12"},{wt:"50",reps:"12"},{wt:"50",reps:"12"}],
+  "Tuesday__Box step-up DB in hands":[{wt:"50",reps:"10"},{wt:"50",reps:"10"},{wt:"50",reps:"10"}],
+  "Tuesday__Single-leg calf raise":[{wt:"25",reps:"15"},{wt:"25",reps:"15"},{wt:"25",reps:"15"}],
+};
 
-function PlaneCard({ plane, index, total, onUpdate, onRemove }) {
-  const shape = SHAPES.find(s=>s.id===(plane.shape||"rect"))||SHAPES[0];
-  const vals = plane.vals||[];
-  const mult = PITCH_MULT[plane.pitch||"6/12"]||1;
-  let sq = null;
-  if (plane.shape !== "irreg") {
-    const area = calcFlatArea(plane.shape||"rect", vals);
-    sq = area ? ((area*mult)/100).toFixed(2) : null;
-  }
-  const colClass = shape.fields.length===3 ? "pinputs cols3" : "pinputs cols2";
-  return (
-    <div className="pc">
-      <div className="ph">
-        <span className="plbl">Plane {index+1}{plane.label?` — ${plane.label}`:""}</span>
-        {total>1 && <button className="dbtn" onClick={onRemove}>✕</button>}
-      </div>
-      <div className="shape-pills">
-        {SHAPES.map(s=>(
-          <button key={s.id} className={`shape-pill${(plane.shape||"rect")===s.id?" on":""}`} onClick={()=>onUpdate("shape",s.id)}>{s.label}</button>
-        ))}
-      </div>
-      <div className="shape-desc">{shape.desc}</div>
-      {plane.shape!=="irreg" && shape.fields.length>0 && (
-        <div className={colClass}>
-          {shape.fields.map((f,fi)=>(
-            <div key={fi}>
-              <div className="fl">{f}</div>
-              <input className="fi" type="number" inputMode="decimal" placeholder="0" value={vals[fi]||""} onChange={e=>{const nv=[...vals];nv[fi]=e.target.value;onUpdate("vals",nv);}}/>
-            </div>
-          ))}
-        </div>
-      )}
-      {plane.shape==="irreg" && <IrregularPlane plane={plane} onUpdate={onUpdate}/>}
-      <div className="pitch-row" style={{marginTop:plane.shape==="irreg"?0:10}}>
-        <span className="fl">Pitch</span>
-        <select className="sel" value={plane.pitch||"6/12"} onChange={e=>onUpdate("pitch",e.target.value)}>
-          {Object.keys(PITCH_MULT).map(p=><option key={p} value={p}>{p}</option>)}
-        </select>
-      </div>
-      <div style={{marginBottom:10}}>
-        <div className="fl">Label (optional)</div>
-        <input className="fi" placeholder="Front, Garage, Hip end..." value={plane.label||""} onChange={e=>onUpdate("label",e.target.value)}/>
-      </div>
-      {sq && plane.shape!=="irreg" && <div className="pres">{sq} SQ (pitch-adjusted)</div>}
-    </div>
-  );
-}
+const D4={
+  "Thursday__Barbell bent-over row":[{wt:"125",reps:"10"},{wt:"135",reps:"8"},{wt:"135",reps:"10"},{wt:"135",reps:"10"}],
+  "Thursday__DB single-arm row":[{wt:"55",reps:"12"},{wt:"55",reps:"12"},{wt:"55",reps:"12"}],
+  "Thursday__Ring row feet elevated":[{wt:"0",reps:"12"},{wt:"0",reps:"12"},{wt:"0",reps:"12"}],
+  "Thursday__DB rear delt fly bent-over":[{wt:"25",reps:"15"},{wt:"25",reps:"15"},{wt:"25",reps:"15"}],
+  "Thursday__EZ bar bicep curl":[{wt:"70",reps:"8"},{wt:"70",reps:"9"},{wt:"70",reps:"9"}],
+  "Thursday__DB hammer curl":[{wt:"30",reps:"12"},{wt:"32.5",reps:"12"},{wt:"32.5",reps:"12"}],
+  "Thursday__DB reverse fly standing":[{wt:"20",reps:"15"},{wt:"22.5",reps:"15"},{wt:"22.5",reps:"15"}],
+};
 
-function App() {
-  const [tab, setTab] = useState("JOB");
-  const [job, setJob] = useState({ address:"", insurer:"", claim:"", adjuster:"", date:new Date().toISOString().split("T")[0], inspector:"" });
-  const [roofInfo, setRoofInfo] = useState({ pitch:"", layers:"1", deckingType:"OSB", deckingCondition:"Good", ventType:"Soffit", ventCount:"", existingMaterial:"3-Tab Shingles" });
-  const [gutters, setGutters] = useState({
-    removing:"Yes", size:'5"', color:"", material:"Aluminum", style:"K-Style",
-    linearFt:"", condition:"", dsRemoving:"Yes", dsSize:'3"x4"',
-    dsColor:"", dsMaterial:"Aluminum", dsStyle:"Rectangular",
-    dsCount:"", dsCondition:""
-  });
-  const [counts, setCounts] = useState({});
-  const [custom, setCustom] = useState([]);
-  const [newLbl, setNewLbl] = useState("");
-  const [planes, setPlanes] = useState([{id:1,shape:"rect",vals:[],pitch:"6/12",label:"",points:[]}]);
-  const [notes, setNotes] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [tapped, setTapped] = useState(null);
-  const [locating, setLocating] = useState(false);
-  const [locMsg, setLocMsg] = useState(null);
-  const [ejsConfig, setEjsConfig] = useState({serviceId:"",templateId:"",publicKey:"",myEmail:""});
-  const [extraTo, setExtraTo] = useState("");
-  const [sending, setSending] = useState(false);
-  const [sendStatus, setSendStatus] = useState(null);
-  const [reportTab, setReportTab] = useState("summary");
+const D5={
+  "Friday__KB goblet squat":[{wt:"53",reps:"12"},{wt:"53",reps:"12"},{wt:"53",reps:"12"}],
+  "Friday__Barbell Romanian deadlift":[{wt:"165",reps:"12"},{wt:"175",reps:"12"},{wt:"185",reps:"10"},{wt:"185",reps:"10"}],
+  "Friday__Barbell hip thrust":[{wt:"215",reps:"12"},{wt:"225",reps:"12"},{wt:"225",reps:"12"},{wt:"225",reps:"10"}],
+  "Friday__Single-leg RDL bodyweight":[{wt:"0",reps:"10"},{wt:"0",reps:"10"},{wt:"0",reps:"10"}],
+};
 
-  const allComps = [...COMPONENTS,...custom];
-  const active = allComps.filter(c=>(counts[c.id]||0)>0);
+const D6={
+  "Tuesday__DB goblet squat heavier":[{wt:"50",reps:"12"},{wt:"50",reps:"15"},{wt:"50",reps:"15"}],
+  "Tuesday__Barbell box squat":[{wt:"135",reps:"8"},{wt:"135",reps:"8"},{wt:"135",reps:"8"},{wt:"135",reps:"8"}],
+  "Tuesday__Barbell hip thrust heavier":[{wt:"225",reps:"12"},{wt:"225",reps:"12"},{wt:"235",reps:"12"},{wt:"235",reps:"12"},{wt:"235",reps:"12"}],
+  "Tuesday__Single-leg RDL with DB":[{wt:"185",reps:"10"},{wt:"195",reps:"8"},{wt:"205",reps:"8"},{wt:"205",reps:"10"}],
+};
 
-  const inc = id => { setCounts(c=>({...c,[id]:(c[id]||0)+1})); setTapped(id); setTimeout(()=>setTapped(null),200); };
-  const dec = id => setCounts(c=>({...c,[id]:Math.max(0,(c[id]||0)-1)}));
-  const addPlane = () => setPlanes(p=>[...p,{id:Date.now(),shape:"rect",vals:[],pitch:"6/12",label:"",points:[]}]);
-  const remPlane = id => setPlanes(p=>p.filter(x=>x.id!==id));
-  const updPlane = (id,f,v) => setPlanes(p=>p.map(x=>x.id===id?{...x,[f]:v}:x));
-  const addCustom = () => { if(!newLbl.trim())return; setCustom(c=>[...c,{id:"c_"+Date.now(),label:newLbl.trim(),unit:"EA",icon:"◆",custom:true}]); setNewLbl(""); };
+const MEALS=[
+  {day:"Wednesday",label:"Wed",type:"training",color:"#3b82f6",cal:2410,p:265,c:202,f:77,meals:[
+    {t:"5:00 AM",f:"Banana + black coffee",pk:null,cal:100,p:1,c:27,fa:0},
+    {t:"Post-workout breakfast",f:"4 whole eggs + 1 cup egg whites with spinach - 1 cup cottage cheese - 1 cup berries - 2 tbsp granola",pk:"Primal Kitchen Buffalo Sauce 1 tbsp on eggs",cal:610,p:65,c:48,fa:16},
+    {t:"Lunch",f:"8 oz ground turkey 93/7 - 1 cup brown rice - 2 cups broccoli",pk:"Primal Kitchen Golden BBQ 2 tbsp on turkey",cal:710,p:72,c:60,fa:14},
+    {t:"Afternoon snack",f:"1.5 cups cottage cheese 2% - 1 cup mixed berries",pk:null,cal:280,p:38,c:22,fa:4},
+    {t:"Dinner",f:"8 oz grilled chicken breast - 1 cup sweet potato - large salad",pk:"Primal Kitchen Ranch 2 tbsp on salad skip olive oil",cal:590,p:64,c:42,fa:16},
+    {t:"Evening optional",f:"1 scoop whey protein + water",pk:null,cal:120,p:25,c:3,fa:2},
+  ]},
+  {day:"Thursday",label:"Thu",type:"training",color:"#14b8a6",cal:2410,p:265,c:202,f:77,meals:[
+    {t:"5:00 AM",f:"Banana + black coffee",pk:null,cal:100,p:1,c:27,fa:0},
+    {t:"Post-workout breakfast",f:"4 whole eggs + 1 cup egg whites - 1 cup cottage cheese - 1 cup berries",pk:"Primal Kitchen Buffalo Sauce 1 tbsp",cal:580,p:63,c:42,fa:16},
+    {t:"Lunch",f:"8 oz chicken breast - 1 cup brown rice - 2 cups broccoli - large salad",pk:"Primal Kitchen Caesar 2 tbsp on salad skip oil",cal:680,p:70,c:56,fa:22},
+    {t:"Afternoon snack",f:"1.5 cups cottage cheese 2% - 1 cup berries",pk:null,cal:280,p:38,c:22,fa:4},
+    {t:"Dinner",f:"8 oz ground turkey - sauteed zucchini and peppers - half cup brown rice",pk:"Primal Kitchen Teriyaki 2 tbsp on turkey",cal:650,p:68,c:50,fa:14},
+    {t:"Evening optional",f:"1 scoop whey protein + water",pk:null,cal:120,p:25,c:3,fa:2},
+  ]},
+  {day:"Friday",label:"Fri",type:"training",color:"#a855f7",cal:2410,p:265,c:202,f:77,meals:[
+    {t:"5:00 AM",f:"Banana + black coffee",pk:null,cal:100,p:1,c:27,fa:0},
+    {t:"Post-workout breakfast",f:"4 whole eggs + 1 cup egg whites - 1 cup cottage cheese - 1 cup berries - 2 tbsp granola",pk:"Primal Kitchen Buffalo Sauce 1 tbsp",cal:620,p:68,c:46,fa:16},
+    {t:"Lunch",f:"8 oz ground turkey - 1 cup brown rice - 2 cups broccoli",pk:"Primal Kitchen Steak Sauce 2 tbsp on turkey",cal:700,p:72,c:58,fa:14},
+    {t:"Afternoon snack",f:"1.5 cups cottage cheese 2% - 1 cup berries",pk:null,cal:280,p:38,c:22,fa:4},
+    {t:"Dinner",f:"8 oz chicken breast - 1 cup sweet potato - large salad",pk:"Primal Kitchen Honey Mustard on chicken + Ranch on salad skip oil",cal:600,p:65,c:44,fa:18},
+    {t:"Evening optional",f:"1 scoop whey protein + water",pk:null,cal:120,p:25,c:3,fa:2},
+  ]},
+  {day:"Saturday",label:"Sat",type:"rest",color:"#6b7280",cal:2180,p:248,c:73,f:96,meals:[
+    {t:"Breakfast",f:"4 whole eggs + 1 cup egg whites with spinach - half cup cottage cheese - half cup berries",pk:"Primal Kitchen Buffalo Sauce 1 tbsp",cal:490,p:58,c:22,fa:18},
+    {t:"Snack",f:"1.5 cups cottage cheese 2% - 1 tbsp almond butter",pk:null,cal:280,p:36,c:10,fa:12},
+    {t:"Lunch",f:"8 oz chicken breast - large salad greens cucumber tomato avocado",pk:"Primal Kitchen Ranch 2 tbsp no oil",cal:580,p:64,c:10,fa:28},
+    {t:"Snack",f:"1 scoop whey protein + water - 1 oz almonds",pk:null,cal:290,p:30,c:7,fa:16},
+    {t:"Dinner",f:"8 oz ground turkey - sauteed zucchini and peppers - half cup cauliflower rice",pk:"Primal Kitchen Teriyaki 2 tbsp",cal:540,p:60,c:24,fa:22},
+  ]},
+  {day:"Sunday",label:"Sun",type:"training",color:"#3b82f6",cal:2410,p:265,c:202,f:77,meals:[
+    {t:"Pre-workout",f:"Banana + black coffee",pk:null,cal:100,p:1,c:27,fa:0},
+    {t:"Post-workout breakfast",f:"4 whole eggs + 1 cup egg whites - 1 cup cottage cheese - 1 cup berries - 2 tbsp granola",pk:"Primal Kitchen Buffalo Sauce 1 tbsp",cal:620,p:68,c:46,fa:16},
+    {t:"Lunch",f:"8 oz chicken breast - 1 cup brown rice - large salad",pk:"Primal Kitchen Ranch 2 tbsp skip oil",cal:660,p:70,c:50,fa:18},
+    {t:"Afternoon snack",f:"1.5 cups cottage cheese 2% - 1 cup berries",pk:null,cal:280,p:38,c:22,fa:4},
+    {t:"Dinner",f:"8 oz ground beef 93% - 1 cup sweet potato - roasted broccoli",pk:"Primal Kitchen Golden BBQ 2 tbsp",cal:630,p:63,c:52,fa:18},
+    {t:"Evening optional",f:"1 scoop whey protein + water",pk:null,cal:120,p:25,c:3,fa:2},
+  ]},
+  {day:"Monday",label:"Mon",type:"training",color:"#14b8a6",cal:2410,p:265,c:202,f:77,meals:[
+    {t:"5:00 AM",f:"Banana + black coffee",pk:null,cal:100,p:1,c:27,fa:0},
+    {t:"Post-workout breakfast",f:"4 whole eggs + 1 cup egg whites - 1 cup cottage cheese - 1 cup berries",pk:"Primal Kitchen Buffalo Sauce 1 tbsp",cal:580,p:63,c:42,fa:16},
+    {t:"Lunch",f:"8 oz chicken breast - 1 cup brown rice - 2 cups broccoli",pk:"Primal Kitchen Golden BBQ 2 tbsp",cal:680,p:70,c:54,fa:14},
+    {t:"Afternoon snack",f:"1.5 cups cottage cheese 2% - 1 oz almonds",pk:null,cal:330,p:40,c:12,fa:16},
+    {t:"Dinner",f:"8 oz ground beef 93% - sauteed zucchini and peppers - half cup cauliflower rice",pk:"Primal Kitchen Steak Sauce 2 tbsp",cal:600,p:66,c:26,fa:24},
+    {t:"Evening optional",f:"1 scoop whey protein + water",pk:null,cal:120,p:25,c:3,fa:2},
+  ]},
+  {day:"Tuesday",label:"Tue",type:"training",color:"#a855f7",cal:2410,p:265,c:202,f:77,meals:[
+    {t:"Pre-workout",f:"Banana + black coffee",pk:null,cal:100,p:1,c:27,fa:0},
+    {t:"Post-workout breakfast",f:"4 whole eggs + 1 cup egg whites - 1 cup cottage cheese - 1 cup berries - 2 tbsp granola",pk:"Primal Kitchen Buffalo Sauce 1 tbsp",cal:620,p:68,c:46,fa:16},
+    {t:"Lunch",f:"8 oz ground turkey - 1 cup brown rice - 2 cups broccoli",pk:"Primal Kitchen Teriyaki 2 tbsp",cal:700,p:72,c:58,fa:14},
+    {t:"Afternoon snack",f:"1.5 cups cottage cheese 2% - 1 cup berries",pk:null,cal:280,p:38,c:22,fa:4},
+    {t:"Dinner",f:"8 oz chicken breast - 1 cup sweet potato - large salad",pk:"Primal Kitchen Caesar 2 tbsp skip olive oil",cal:590,p:64,c:42,fa:16},
+    {t:"Evening optional",f:"1 scoop whey protein + water",pk:null,cal:120,p:25,c:3,fa:2},
+  ]},
+];
 
-  const getSq = plane => {
-    const mult = PITCH_MULT[plane.pitch]||1;
-    if (plane.shape==="irreg") {
-      const pts=plane.points||[]; if(pts.length<3)return null;
-      if(!pts.every(p=>p.x!==""&&p.y!==""))return null;
-      const coords=pts.map(p=>[parseFloat(p.x)||0,parseFloat(p.y)||0]);
-      let sum=0; for(let i=0;i<coords.length;i++){const j=(i+1)%coords.length;sum+=coords[i][0]*coords[j][1]-coords[j][0]*coords[i][1];}
-      const area=Math.abs(sum)/2; return area>0?((area*mult)/100).toFixed(2):null;
-    }
-    const area=calcFlatArea(plane.shape||"rect",plane.vals||[]);
-    return area?((area*mult)/100).toFixed(2):null;
-  };
+const GROC={
+  "Protein":[{n:"Chicken breast",q:"3 lbs"},{n:"Ground turkey 93/7",q:"2 lbs"},{n:"Ground beef 93% lean",q:"1 lb"},{n:"Eggs large",q:"2 dozen"},{n:"Egg whites carton",q:"32 oz"},{n:"Cottage cheese Daisy 2%",q:"2 x 16 oz"},{n:"Whey protein powder",q:"7 scoops per week"},{n:"Almonds raw",q:"1 bag"}],
+  "Produce":[{n:"Spinach",q:"5 oz bag"},{n:"Broccoli",q:"2 heads"},{n:"Sweet potatoes",q:"5 medium"},{n:"Bananas",q:"7"},{n:"Mixed berries frozen ok",q:"2 x 12 oz"},{n:"Zucchini",q:"3"},{n:"Bell peppers",q:"4"},{n:"Cucumber",q:"2"},{n:"Tomatoes",q:"4"},{n:"Avocados",q:"3"},{n:"Romaine lettuce",q:"1 head"},{n:"Mixed salad greens",q:"5 oz bag"},{n:"Cauliflower rice frozen",q:"12 oz"}],
+  "Pantry":[{n:"Brown rice",q:"2 lb bag"},{n:"Granola",q:"1 bag"},{n:"Almond butter",q:"1 jar"},{n:"Coffee",q:"check stock"}],
+  "Primal Kitchen":[{n:"Buffalo Sauce",q:"1-2 bottles used daily"},{n:"Golden BBQ Sauce",q:"1 bottle"},{n:"Ranch Dressing",q:"1 bottle"},{n:"Caesar Dressing",q:"1 bottle"},{n:"Teriyaki Sauce",q:"1 bottle"},{n:"Steak Sauce",q:"1 bottle"},{n:"Honey Mustard",q:"1 bottle"}],
+};
 
-  const totalSq = planes.reduce((s,p)=>{const q=getSq(p);return q?s+parseFloat(q):s;},0);
+const SUPPAM=[
+  {n:"Creatine monohydrate",d:"5g - mix in water or protein shake"},
+  {n:"Vitamin D3",d:"2000-5000 IU - take with food"},
+  {n:"Fish Oil",d:"2-3g EPA/DHA - take with food"},
+  {n:"Collagen peptides + Vitamin C",d:"10-15g collagen - take together for synthesis"},
+  {n:"L-Citrulline",d:"3-6g - nitric oxide and pump"},
+  {n:"CoQ10",d:"100-200mg - take with food fat soluble"},
+  {n:"Beet Root Extract",d:"500mg - nitric oxide and endurance"},
+];
+const SUPPPM=[
+  {n:"Magnesium Glycinate",d:"300-400mg - before bed for sleep and recovery"},
+];
 
-  const getLocation = () => {
-    if(!navigator.geolocation){setLocMsg({type:"err",text:"Geolocation not supported"});return;}
-    setLocating(true);setLocMsg(null);
-    navigator.geolocation.getCurrentPosition(
-      async pos=>{
-        const{latitude:lat,longitude:lng}=pos.coords;
-        try{
-          const res=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
-          const data=await res.json(); const a=data.address||{};
-          const num=a.house_number||""; const street=a.road||a.pedestrian||"";
-          const city=a.city||a.town||a.village||""; const state=a.state||""; const zip=a.postcode||"";
-          const full=[num&&street?`${num} ${street}`:street,city,state&&zip?`${state} ${zip}`:state||zip].filter(Boolean).join(", ");
-          setJob(j=>({...j,address:full||`${lat.toFixed(5)}, ${lng.toFixed(5)}`}));
-          setLocMsg({type:"ok",text:"Address filled from GPS"});
-        } catch{setLocMsg({type:"err",text:"Could not look up address"});}
-        setLocating(false);
-      },
-      err=>{const m={1:"Permission denied",2:"Location unavailable",3:"Request timed out"};setLocMsg({type:"err",text:m[err.code]||"Location error"});setLocating(false);},
-      {enableHighAccuracy:true,timeout:10000}
-    );
-  };
+const REHAB=[
+  {n:"Terminal knee extension TKE",s:"3x15",side:"Both",note:"Light band behind knee - VMO activation"},
+  {n:"Straight leg raise SLR",s:"3x15",side:"Both",note:"Bodyweight only - hold 2 sec at top"},
+  {n:"Clamshell",s:"3x20",side:"Both",note:"Light band - hip abduction glute med"},
+  {n:"Glute bridge",s:"3x15",side:"Both",note:"Bodyweight - progress to single-leg after week 4"},
+  {n:"VMO quad set",s:"3x20",side:"Both",note:"Seated tighten quad against floor hold 5 sec"},
+  {n:"Ankle pump and circles",s:"2x20",side:"Both",note:"No band - circulation especially left knee"},
+  {n:"Standing hip abduction",s:"3x15",side:"Both",note:"Light band - small muscle activation"},
+  {n:"Heel slide",s:"3x15",side:"Left only",note:"No band - gentle knee flexion ROM recovery"},
+];
 
-  const buildPlain = () => {
-    const L=[]; L.push("ROOF INSPECTION REPORT"); L.push("=".repeat(40));
-    if(job.address)  L.push(`Address:   ${job.address}`);
-    if(job.date)     L.push(`Date:      ${job.date}`);
-    if(job.insurer)  L.push(`Insurer:   ${job.insurer}`);
-    if(job.claim)    L.push(`Claim #:   ${job.claim}`);
-    if(job.adjuster) L.push(`Adjuster:  ${job.adjuster}`);
-    if(job.inspector)L.push(`Inspector: ${job.inspector}`);
-    if(roofInfo.existingMaterial||roofInfo.pitch){
-      L.push(""); L.push("ROOF CONDITIONS"); L.push("-".repeat(40));
-      if(roofInfo.existingMaterial) L.push(`Material:          ${roofInfo.existingMaterial}`);
-      if(roofInfo.pitch)            L.push(`Pitch:             ${roofInfo.pitch}`);
-      if(roofInfo.layers)           L.push(`Layers:            ${roofInfo.layers}`);
-      if(roofInfo.deckingType)      L.push(`Decking:           ${roofInfo.deckingType} — ${roofInfo.deckingCondition}`);
-      if(roofInfo.ventType)         L.push(`Ventilation:       ${roofInfo.ventType}${roofInfo.ventCount?" ("+roofInfo.ventCount+")":""}`);
-    }
-    if(gutters.size||gutters.linearFt){
-      L.push(""); L.push("GUTTERS"); L.push("-".repeat(40));
-      L.push(`Removing Gutters:   ${gutters.removing}`);
-      L.push(`Gutter Size:        ${gutters.size}`);
-      if(gutters.color)    L.push(`New Color:          ${gutters.color}`);
-      L.push(`Material:           ${gutters.material}`);
-      L.push(`Style:              ${gutters.style}`);
-      if(gutters.linearFt) L.push(`Linear Feet:        ${gutters.linearFt} LF`);
-      if(gutters.condition)L.push(`Condition:          ${gutters.condition}`);
-      L.push(""); L.push("DOWNSPOUTS"); L.push("-".repeat(40));
-      L.push(`Removing DS:        ${gutters.dsRemoving}`);
-      L.push(`DS Size:            ${gutters.dsSize}`);
-      if(gutters.dsColor)   L.push(`New Color:          ${gutters.dsColor}`);
-      L.push(`Material:           ${gutters.dsMaterial}`);
-      L.push(`Style:              ${gutters.dsStyle}`);
-      if(gutters.dsCount)   L.push(`Count:              ${gutters.dsCount}`);
-      if(gutters.dsCondition)L.push(`Condition:          ${gutters.dsCondition}`);
-    }
-    if(totalSq>0){
-      L.push(""); L.push("MEASUREMENTS"); L.push("-".repeat(40));
-      planes.forEach((p,i)=>{const sq=getSq(p);const sh=SHAPES.find(s=>s.id===(p.shape||"rect"));if(sq)L.push(`Plane ${i+1}${p.label?" – "+p.label:""} (${sh?.label}): ${sq} SQ @ ${p.pitch}`);});
-      L.push(`TOTAL: ${totalSq.toFixed(2)} SQ`);
-    }
-    if(active.length>0){
-      L.push(""); L.push("COMPONENTS / XACTIMATE LINE ITEMS"); L.push("-".repeat(40));
-      active.forEach(c=>L.push(`${c.label.padEnd(22)} ${counts[c.id]} ${c.unit}`));
-    }
-    if(notes){L.push(""); L.push("NOTES"); L.push("-".repeat(40)); L.push(notes);}
-    return L.join("\n");
-  };
+let ST={wt:215,wtLog:[],wd:{},rehab:{},groc:{},suppAm:{},suppPm:{},notes:[],wk:1,day:'Wednesday',plThr:3,plSens:'lenient',
+        saunaOn:false,saunaS:0,saunaInt:null,watchHistory:[],metconHistory:[]};
+function save(){try{localStorage.setItem('fv10',JSON.stringify(ST));}catch(e){}}
+function load(){try{const d=localStorage.getItem('fv10');if(d)ST={...ST,...JSON.parse(d)};}catch(e){}}
+load();
 
-  const buildHTML = () => {
-    const row=(l,v)=>`<tr><td style="padding:7px 12px;color:#777;font-size:13px;border-bottom:1px solid #eee;width:42%;font-family:monospace">${l}</td><td style="padding:7px 12px;font-size:13px;border-bottom:1px solid #eee;font-weight:600;font-family:monospace">${v}</td></tr>`;
-    const sec=(t,r)=>`<div style="margin-bottom:22px"><div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#e8640a;font-family:monospace;margin-bottom:8px;padding-bottom:5px;border-bottom:2px solid #e8640a">${t}</div><table style="width:100%;border-collapse:collapse">${r}</table></div>`;
-    let jr=""; if(job.address)jr+=row("Address",job.address); if(job.date)jr+=row("Date",job.date); if(job.insurer)jr+=row("Insurer",job.insurer); if(job.claim)jr+=row("Claim #",job.claim); if(job.adjuster)jr+=row("Adjuster",job.adjuster); if(job.inspector)jr+=row("Inspector",job.inspector);
-    let cr=""; if(roofInfo.existingMaterial)cr+=row("Material",roofInfo.existingMaterial); if(roofInfo.pitch)cr+=row("Pitch",roofInfo.pitch); if(roofInfo.layers)cr+=row("Layers",roofInfo.layers); if(roofInfo.deckingType)cr+=row("Decking",`${roofInfo.deckingType} — ${roofInfo.deckingCondition}`); if(roofInfo.ventType)cr+=row("Ventilation",`${roofInfo.ventType}${roofInfo.ventCount?" ("+roofInfo.ventCount+")":""}`);
-    let gr="";
-    if(gutters.size||gutters.linearFt){
-      gr+=row("Removing Gutters",gutters.removing);
-      gr+=row("Gutter Size",gutters.size);
-      if(gutters.color)    gr+=row("New Color",gutters.color);
-      gr+=row("Material",gutters.material);
-      gr+=row("Style",gutters.style);
-      if(gutters.linearFt) gr+=row("Linear Feet",gutters.linearFt+" LF");
-      if(gutters.condition)gr+=row("Condition",gutters.condition);
-      gr+=row("Remove Downspouts",gutters.dsRemoving);
-      gr+=row("Downspout Size",gutters.dsSize);
-      if(gutters.dsColor)  gr+=row("DS New Color",gutters.dsColor);
-      gr+=row("DS Material",gutters.dsMaterial);
-      gr+=row("DS Style",gutters.dsStyle);
-      if(gutters.dsCount)  gr+=row("DS Count",gutters.dsCount);
-      if(gutters.dsCondition)gr+=row("DS Condition",gutters.dsCondition);
-    }
-    let mr=""; planes.forEach((p,i)=>{const sq=getSq(p);const sh=SHAPES.find(s=>s.id===(p.shape||"rect"));if(sq)mr+=row(`Plane ${i+1}${p.label?" — "+p.label:""}`,`${sq} SQ &nbsp;<span style="font-weight:normal;color:#888;font-size:11px">${sh?.label} · ${p.pitch}</span>`);});
-    if(totalSq>0)mr+=`<tr><td style="padding:10px 12px;font-weight:700;font-size:15px;font-family:monospace" colspan="2">Total: <span style="color:#e8640a">${totalSq.toFixed(2)} SQ</span></td></tr>`;
-    let xr=""; active.forEach(c=>{xr+=row(c.label,`${counts[c.id]} ${c.unit}`);});
-    return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f4f4f4;font-family:monospace"><div style="max-width:580px;margin:20px auto;background:#fff;border-radius:8px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.1)"><div style="background:#111318;padding:22px 26px"><div style="font-size:26px;letter-spacing:.1em;color:#e8640a;font-weight:700">RoofLog</div><div style="font-size:11px;color:#888;letter-spacing:.08em;text-transform:uppercase;margin-top:2px">Roof Inspection Report</div></div><div style="padding:22px 26px">${jr?sec("Job Information",jr):""}${cr?sec("Roof Conditions",cr):""}${gr?sec("Gutters & Downspouts",gr):""}${mr?sec("Measurements",mr):""}${xr?sec("Xactimate Line Items",xr):""}${notes?`<div style="margin-bottom:22px"><div style="font-size:10px;letter-spacing:.15em;text-transform:uppercase;color:#e8640a;font-family:monospace;margin-bottom:8px;padding-bottom:5px;border-bottom:2px solid #e8640a">Field Notes</div><div style="font-size:13px;line-height:1.7;color:#555;font-family:monospace">${notes.replace(/\n/g,"<br>")}</div></div>`:""}</div><div style="background:#f9f9f9;padding:12px 26px;font-size:10px;color:#aaa;font-family:monospace">Generated by RoofLog · ${new Date().toLocaleString()}</div></div></body></html>`;
-  };
-
-  const copyText = () => {
-    navigator.clipboard.writeText(buildPlain()).then(()=>{setCopied(true);setTimeout(()=>setCopied(false),2000);});
-  };
-
-  const sendEmail = async () => {
-    const{serviceId,templateId,publicKey,myEmail}=ejsConfig;
-    if(!serviceId||!templateId||!publicKey||!myEmail){setSendStatus({ok:false,msg:"Complete EmailJS setup first (Settings tab)"});return;}
-    setSending(true);setSendStatus(null);
-    try{
-      if(!window.emailjs){
-        await new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s);});
-      }
-      window.emailjs.init({publicKey});
-      const allTo=[myEmail,...extraTo.split(",").map(e=>e.trim()).filter(Boolean)].join(", ");
-      await window.emailjs.send(serviceId,templateId,{
-        to_email:allTo,
-        subject:`Roof Inspection — ${job.address||"No Address"} · ${job.date}`,
-        html_body:buildHTML(),
-        plain_body:buildPlain(),
+function injectData(){
+  let ch=false;
+  const inj=(data,doneKey,doneDay,date,wkNum)=>{
+    const wk=wkNum||1;
+    for(const[k,sets] of Object.entries(data)){
+      const parts=k.split('__');const day=parts[0];const exName=parts[1];const hk=day+'__'+exName;
+      let bw=0,br=0;const sd={};
+      sets.forEach((s,i)=>{
+        const sk=wk+'__'+day+'__'+exName+'__s'+(i+1);
+        if(!ST.wd[sk]){ST.wd[sk]={wt:s.wt,reps:s.reps};ch=true;}
+        if(s.wt)sd['s'+(i+1)+'_wt']=s.wt;if(s.reps)sd['s'+(i+1)+'_reps']=s.reps;
+        if(parseFloat(s.wt)>bw)bw=parseFloat(s.wt);if(parseInt(s.reps)>br)br=parseInt(s.reps);
       });
-      setSendStatus({ok:true,msg:"Email sent successfully!"});
-    } catch(e){
-      setSendStatus({ok:false,msg:"Failed: "+(e?.text||e?.message||"Unknown error")});
+      if(!ST.wd[hk])ST.wd[hk]=[];
+      const ei=ST.wd[hk].findIndex(h=>h.week===wk);
+      const entry={...sd,bestWeight:bw,bestReps:br,week:wk,date:date};
+      if(ei>=0){if(ST.wd[hk][ei].week===wk&&!ST.wd[hk][ei].injected){}else{ST.wd[hk][ei]=entry;ch=true;}}
+      else{ST.wd[hk].unshift(entry);ch=true;}
     }
-    setSending(false);
+    if(!ST.wd[doneKey]){ST.wd[doneKey]=true;ch=true;}
   };
+  inj(D1,'done__1__Wednesday','Wednesday','Apr 8',1);
+  inj(D2,'done__1__Thursday','Thursday','Apr 9',1);
+  inj(D3,'done__1__Tuesday','Tuesday','Apr 14',1);
+  inj(D4,'done__2__Thursday','Thursday','Apr 16',2);
+  inj(D5,'done__2__Friday','Friday','Apr 17',2);
+  inj(D6,'done__3__Tuesday','Tuesday','Apr 21',3);
+  if(!ST.wd['metcon__1__Thursday']){ST.wd['metcon__1__Thursday']='11:08';ch=true;}
+  if(!ST.wd['metcon__1__Tuesday']){ST.wd['metcon__1__Tuesday']='4 rounds - 20 SA snatch / 15 KB swings / 200m row';ch=true;}
+  if(!ST.wd['metcon__2__Thursday']){ST.wd['metcon__2__Thursday']='9:11';ch=true;}
+  if(!ST.wd['metcon__2__Friday']){ST.wd['metcon__2__Friday']='20 min AMRAP - KB swings / devils press / row';ch=true;}
+  if(!ST.wd['metcon__3__Tuesday']){ST.wd['metcon__3__Tuesday']='AMRAP 20 min - KB swings / push-ups / row';ch=true;}
+  if(!ST.watchHistory||!ST.watchHistory.length){
+    ST.watchHistory=[
+      {date:'Apr 8',type:'str',label:'Push 1 - Chest Shoulders Triceps',start:'5:54 AM',end:'6:36 AM',duration:'42:19',activeCal:294,totalCal:382,avgHR:121,hrRange:'71-146'},
+      {date:'Apr 9',type:'str',label:'Pull 1 - Back Biceps Rear Delts',start:'5:49 AM',end:'6:49 AM',duration:'1:00:08',activeCal:537,totalCal:660,avgHR:121,hrRange:'77-165'},
+      {date:'Apr 14',type:'str',label:'Legs 2 - Glutes Single-Leg Squat Intro',start:'5:45 AM',end:'6:38 AM',duration:'53:33',activeCal:467,totalCal:578,avgHR:122,hrRange:'82-156'},
+      {date:'Apr 14',type:'metcon',label:'Metcon - SA Snatch KB Swings Row',start:'6:39 AM',end:'6:54 AM',duration:'15:35',activeCal:227,totalCal:259,avgHR:154,hrRange:'118-170'},
+    ];ch=true;
+  } else {
+    const hasApr14=ST.watchHistory.some(w=>w.date==='Apr 14');
+    if(!hasApr14){
+      ST.watchHistory.push(
+        {date:'Apr 14',type:'str',label:'Legs 2 - Glutes Single-Leg Squat Intro',start:'5:45 AM',end:'6:38 AM',duration:'53:33',activeCal:467,totalCal:578,avgHR:122,hrRange:'82-156'},
+        {date:'Apr 14',type:'metcon',label:'Metcon - SA Snatch KB Swings Row',start:'6:39 AM',end:'6:54 AM',duration:'15:35',activeCal:227,totalCal:259,avgHR:154,hrRange:'118-170'}
+      );ch=true;
+    }
+    const hasApr16=ST.watchHistory.some(w=>w.date==='Apr 16');
+    if(!hasApr16){
+      ST.watchHistory.push(
+        {date:'Apr 16',type:'str',label:'Pull 1 Wk2 - Back Biceps Rear Delts',start:'5:50 AM',end:'6:51 AM',duration:'1:01:04',activeCal:474,totalCal:601,avgHR:115,hrRange:'79-147'},
+        {date:'Apr 16',type:'metcon',label:'Metcon Wk2 - 3 rounds KB swings push-ups bike',start:'6:51 AM',end:'7:00 AM',duration:'9:11',activeCal:120,totalCal:139,avgHR:147,hrRange:'117-160'}
+      );ch=true;
+    }
+    const hasApr17=ST.watchHistory.some(w=>w.date==='Apr 17');
+    if(!hasApr17){
+      ST.watchHistory.push(
+        {date:'Apr 17',type:'str',label:'Legs 1 Wk2 - Hinge Glutes Squat Intro',start:'6:33 AM',end:'7:25 AM',duration:'51:51',activeCal:366,totalCal:473,avgHR:110,hrRange:'72-147'},
+        {date:'Apr 17',type:'metcon',label:'Metcon Wk2 - KB swings devils press row',start:'7:27 AM',end:'7:47 AM',duration:'20:14',activeCal:232,totalCal:275,avgHR:130,hrRange:'81-152'}
+      );ch=true;
+    }
+    const hasApr21=ST.watchHistory.some(w=>w.date==='Apr 21');
+    if(!hasApr21){
+      ST.watchHistory.push(
+        {date:'Apr 21',type:'str',label:'Legs 2 Wk3 - Intensify Glutes Squat',start:'5:42 AM',end:'6:37 AM',duration:'55:39',activeCal:441,totalCal:556,avgHR:118,hrRange:'87-156'}
+      );ch=true;
+    }
+  }
+  if(ch)save();
+}
+injectData();
 
-  const hasData = active.length>0||totalSq>0||notes;
+function showTab(t){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.getAttribute('onclick').includes("'"+t+"'")));
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  if(t==='str'){renderStr();requestWakeLock();}else{releaseWakeLock();}
+  if(t==='meals')renderMeals();if(t==='groc')renderGroc();
+  if(t==='supp')renderSupps();if(t==='prog')renderProg();if(t==='rehab')renderRehab();if(t==='dash')renderDash();
+}
 
-  return (
-    <>
-      <style>{CSS}</style>
-      <div className="app">
-        <div className="hdr">
-          <div className="hdr-top">
-            <span className="logo">RoofLog</span>
-            <span className="job-addr">{job.address||"No job loaded"}</span>
-          </div>
-          <div className="tabs">
-            {TABS.map(t=><button key={t} className={`tab${tab===t?" on":""}`} onClick={()=>setTab(t)}>{t}</button>)}
-          </div>
-        </div>
+function logWt(){
+  const v=parseFloat(document.getElementById('wi').value);if(!v||v<100||v>400)return;
+  ST.wt=v;ST.wtLog.unshift({date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'}),wt:v});
+  if(ST.wtLog.length>14)ST.wtLog.pop();save();renderDash();
+}
 
-        {/* ── JOB TAB ── */}
-        {tab==="JOB" && (
-          <div className="sec">
-            <div className="lbl">Job Information</div>
-            <div className="fg">
-              <div className="fl">Property Address</div>
-              <div className="addr-row">
-                <input className="fi" placeholder="123 Main St, City, ST" value={job.address} onChange={e=>setJob(j=>({...j,address:e.target.value}))}/>
-                <button className="loc-btn" onClick={getLocation} disabled={locating}>{locating?"...":"📍 Use\nLocation"}</button>
-              </div>
-              {locMsg && <div className={locMsg.type==="ok"?"loc-ok":"loc-err"}>{locMsg.type==="ok"?"✓ ":"⚠ "}{locMsg.text}</div>}
-            </div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Inspection Date</div><input className="fi" type="date" value={job.date} onChange={e=>setJob(j=>({...j,date:e.target.value}))}/></div>
-              <div className="fg"><div className="fl">Inspector</div><input className="fi" placeholder="Your name" value={job.inspector} onChange={e=>setJob(j=>({...j,inspector:e.target.value}))}/></div>
-            </div>
-            <hr className="dvd"/>
-            <div className="lbl">Insurance Info</div>
-            <div className="fg"><div className="fl">Insurance Company</div><input className="fi" placeholder="State Farm, Allstate..." value={job.insurer} onChange={e=>setJob(j=>({...j,insurer:e.target.value}))}/></div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Claim Number</div><input className="fi" placeholder="CLM-XXXXXXX" value={job.claim} onChange={e=>setJob(j=>({...j,claim:e.target.value}))}/></div>
-              <div className="fg"><div className="fl">Adjuster Name</div><input className="fi" placeholder="Adjuster" value={job.adjuster} onChange={e=>setJob(j=>({...j,adjuster:e.target.value}))}/></div>
-            </div>
-            <hr className="dvd"/>
-            <div className="lbl">Roof Conditions</div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Existing Material</div>
-                <select className="sel" value={roofInfo.existingMaterial} onChange={e=>setRoofInfo(r=>({...r,existingMaterial:e.target.value}))}>
-                  {["3-Tab Shingles","Architectural Shingles","Metal","Tile","Flat / TPO","Cedar Shake","Other"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div className="fg"><div className="fl">Dominant Pitch</div>
-                <select className="sel" value={roofInfo.pitch} onChange={e=>setRoofInfo(r=>({...r,pitch:e.target.value}))}>
-                  <option value="">— Select —</option>
-                  {["2/12","3/12","4/12","5/12","6/12","7/12","8/12","9/12","10/12","11/12","12/12"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Layers</div>
-                <select className="sel" value={roofInfo.layers} onChange={e=>setRoofInfo(r=>({...r,layers:e.target.value}))}>
-                  {["1","2","3+"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div className="fg"><div className="fl">Decking Type</div>
-                <select className="sel" value={roofInfo.deckingType} onChange={e=>setRoofInfo(r=>({...r,deckingType:e.target.value}))}>
-                  {["OSB","Plywood","1x6 Slat","1x8 Slat","Tongue & Groove","Skip Sheathing","Other"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="fg"><div className="fl">Decking Condition</div>
-              <select className="sel" value={roofInfo.deckingCondition} onChange={e=>setRoofInfo(r=>({...r,deckingCondition:e.target.value}))}>
-                {["Good","Fair — minor soft spots","Poor — widespread damage","Rotted — replacement needed"].map(v=><option key={v}>{v}</option>)}
-              </select>
-            </div>
-            <hr className="dvd"/>
-            <div className="lbl">Ventilation</div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Vent Type</div>
-                <select className="sel" value={roofInfo.ventType} onChange={e=>setRoofInfo(r=>({...r,ventType:e.target.value}))}>
-                  {["Soffit","Gable","Ridge","Soffit + Ridge","Soffit + Gable","Power Vent","None","Other"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div className="fg"><div className="fl">Vent Count</div><input className="fi" type="number" inputMode="numeric" placeholder="0" value={roofInfo.ventCount} onChange={e=>setRoofInfo(r=>({...r,ventCount:e.target.value}))}/></div>
-            </div>
-            <hr className="dvd"/>
-            <div className="lbl">Field Notes</div>
-            <textarea className="nta" placeholder="Damage observations, hail size, photo refs, scope notes..." value={notes} onChange={e=>setNotes(e.target.value)} rows={5}/>
-          </div>
-        )}
+function renderDash(){
+  const w=ST.wt,lost=Math.max(0,215-w).toFixed(1),pct=Math.min(100,Math.max(0,((215-w)/20)*100));
+  document.getElementById('dw').textContent=w;document.getElementById('dl').textContent=lost;
+  document.getElementById('nav-wt').textContent=w+' lbs';document.getElementById('wp').style.width=pct+'%';
+  document.getElementById('dp').textContent=countPlat();
+  const h=document.getElementById('wh');
+  if(!ST.wtLog.length){h.innerHTML='<div style="font-size:11px;color:var(--text3);text-align:center;padding:8px">No weight logs yet</div>';return;}
+  h.innerHTML=ST.wtLog.map((e,i)=>{const prev=ST.wtLog[i+1];let ch='';if(prev){const d=(e.wt-prev.wt).toFixed(1);const cl=parseFloat(d)<0?'up':parseFloat(d)>0?'dn':'nc';const lb=parseFloat(d)<0?d+' lbs':parseFloat(d)>0?'+'+d+' lbs':'same';ch='<span class="hch '+cl+'">'+lb+'</span>';}return '<div class="hist-item"><span class="hdate">'+e.date+'</span><span class="hval">'+e.wt+' lbs</span>'+ch+'</div>';}).join('');
+  renderPlatSum();
+}
 
-        {/* ── COMPONENTS TAB ── */}
-        {tab==="COMPONENTS" && (
-          <div className="sec">
-            <div className="lbl">Tap to count</div>
-            <div className="cgrid">
-              {allComps.map(comp=>{
-                const n=counts[comp.id]||0,on=n>0,tp=tapped===comp.id;
-                return (
-                  <div key={comp.id} className={`cc${on?" on":""}`} style={{transform:tp?"scale(.95)":"scale(1)"}} onClick={()=>inc(comp.id)}>
-                    <div className="ci">{comp.icon}</div>
-                    <div className="cn">{comp.label}</div>
-                    <div className="cb">
-                      <div><div className={`cnum${on?" on":""}`}>{n}</div><div className="cunit">{comp.unit}</div></div>
-                      {on && <button className="mbtn" onClick={e=>{e.stopPropagation();dec(comp.id);}}>−</button>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="crow">
-              <input className="ci2" placeholder="Add custom component..." value={newLbl} onChange={e=>setNewLbl(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addCustom()}/>
-              <button className="cadd" onClick={addCustom}>+ Add</button>
-            </div>
-          </div>
-        )}
+function countPlat(){let c=0;PH.forEach(ph=>ph.days.forEach(d=>d.exercises.forEach(ex=>{if(isPlat(ex.n,d.day))c++;})));return c;}
+function renderPlatSum(){
+  const list=[];PH.forEach(ph=>ph.days.forEach(d=>d.exercises.forEach(ex=>{if(isPlat(ex.n,d.day))list.push({n:ex.n,day:d.day,m:ex.m});})));
+  const el=document.getElementById('psumm');
+  if(!list.length){el.innerHTML='<div style="font-size:11px;color:var(--green);padding:6px 0">No plateaus - keep pushing!</div>';return;}
+  el.innerHTML=list.map(p=>{const tag=p.m&&MTAGS[p.m]?'<span class="mtag '+MTAGS[p.m]+'">'+MLBLS[p.m]+'</span>':'';return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:11px"><span style="color:var(--amber)">'+p.n+' '+tag+'</span><span style="color:var(--text3)">'+p.day+'</span></div>';}).join('');
+}
 
-        {/* ── MEASURE TAB ── */}
-        {tab==="MEASURE" && (
-          <div className="sec">
-            {totalSq>0 && <div className="tbar"><span className="tlbl">Total Squares</span><span className="tval">{totalSq.toFixed(2)}</span></div>}
-            <div className="lbl">Roof Planes</div>
-            {planes.map((plane,i)=>(
-              <PlaneCard key={plane.id} plane={plane} index={i} total={planes.length} onUpdate={(f,v)=>updPlane(plane.id,f,v)} onRemove={()=>remPlane(plane.id)}/>
-            ))}
-            <button className="apbtn" onClick={addPlane}>+ Add Roof Plane</button>
-          </div>
-        )}
+function exk(n,d){return d+'__'+n;}
+function exHist(n,d){return ST.wd[exk(n,d)]||[];}
+function isPlat(n,day){
+  const h=exHist(n,day);if(h.length<ST.plThr)return false;
+  const r=h.slice(0,ST.plThr);const mw=Math.max(...r.map(s=>parseFloat(s.bestWeight)||0));const mr=Math.max(...r.map(s=>parseInt(s.bestReps)||0));
+  const fw=parseFloat(r[r.length-1].bestWeight)||0;const fr=parseInt(r[r.length-1].bestReps)||0;
+  return ST.plSens==='strict'?(mw<=fw||mr<=fr):(mw<=fw&&mr<=fr);
+}
+function phFor(w){for(const p of PH)if(p.weeks.includes(w))return p;return PH[0];}
 
+function getSuggest(exName,day,setNum){
+  // This week already logged?
+  const sk=ST.wk+'__'+day+'__'+exName+'__s'+setNum;const cur=ST.wd[sk]||{};
+  // Previous week same set
+  const prevSk=(ST.wk-1)+'__'+day+'__'+exName+'__s'+setNum;const prevSet=ST.wd[prevSk]||{};
+  const prevWt=parseFloat(prevSet.wt)||0;const prevReps=parseInt(prevSet.reps)||0;
+  // History fallback
+  const hist=exHist(exName,day);const histPrev=hist.find(h=>h.week===(ST.wk-1))||hist[0]||null;
+  const base=SUGGEST[exName]||{wt:0,reps:10};
+  let wt=cur.wt!==undefined&&cur.wt!==''?parseFloat(cur.wt):prevWt>0?prevWt:(histPrev?parseFloat(histPrev.bestWeight)||base.wt:base.wt);
+  let reps=cur.reps!==undefined&&cur.reps!==''?parseInt(cur.reps):prevReps>0?prevReps:(histPrev?parseInt(histPrev.bestReps)||base.reps:base.reps);
+  return {wt:wt||0,reps:reps||0,prevWt:prevWt,prevReps:prevReps};
+}
 
-        {/* ── GUTTERS TAB ── */}
-        {tab==="GUTTERS" && (
-          <div className="sec">
-            <div className="lbl">Gutters</div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Removing Gutters?</div>
-                <select className="sel" value={gutters.removing} onChange={e=>setGutters(g=>({...g,removing:e.target.value}))}>
-                  {["Yes","No","Partial"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div className="fg"><div className="fl">Gutter Size</div>
-                <select className="sel" value={gutters.size} onChange={e=>setGutters(g=>({...g,size:e.target.value}))}>
-                  {['4"','5"','6"','7"','8"'].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Material</div>
-                <select className="sel" value={gutters.material} onChange={e=>setGutters(g=>({...g,material:e.target.value}))}>
-                  {["Aluminum","Copper","Steel","Vinyl","Zinc","Other"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div className="fg"><div className="fl">Style</div>
-                <select className="sel" value={gutters.style} onChange={e=>setGutters(g=>({...g,style:e.target.value}))}>
-                  {["K-Style","Half Round","Box","Fascia","Other"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="frow">
-              <div className="fg"><div className="fl">New Gutter Color</div>
-                <input className="fi" placeholder="White, Bronze, Custom..." value={gutters.color} onChange={e=>setGutters(g=>({...g,color:e.target.value}))}/>
-              </div>
-              <div className="fg"><div className="fl">Linear Feet (LF)</div>
-                <input className="fi" type="number" inputMode="decimal" placeholder="0" value={gutters.linearFt} onChange={e=>setGutters(g=>({...g,linearFt:e.target.value}))}/>
-              </div>
-            </div>
-            <div className="fg"><div className="fl">Gutter Condition / Notes</div>
-              <input className="fi" placeholder="Good, damaged, clogged..." value={gutters.condition} onChange={e=>setGutters(g=>({...g,condition:e.target.value}))}/>
-            </div>
+function renderStr(){
+  window._skipReg={};window._skipIdx=0;
+  if(!ST.day){ST.day='Wednesday';}
+  // Week bar
+  const wkBar=document.getElementById('wk-bar');wkBar.innerHTML='';
+  for(let i=1;i<=8;i++){
+    const ph2=phFor(i);
+    const hasDone=ph2.days.some(d=>ST.wd['done__'+i+'__'+d.day]);
+    const b=document.createElement('button');
+    b.className='wk-btn'+(i===ST.wk?' active':'')+(hasDone&&i!==ST.wk?' has-data':'');
+    b.textContent='Wk '+i+(hasDone?' ✓':'');
+    const wi=i;b.onclick=()=>{ST.wk=wi;save();renderStr();};
+    wkBar.appendChild(b);
+  }
+  // Day bar - Mon through Fri fixed, Sat+Sun both = Weekend
+  const dayBar=document.getElementById('day-bar');dayBar.innerHTML='';
+  const DAYS=['Wednesday','Thursday','Friday','Saturday','Sunday','Monday','Tuesday'];
+  const DAY_LABELS={Wednesday:'Wed',Thursday:'Thu',Friday:'Fri',Saturday:'Weekend',Sunday:'Weekend',Monday:'Mon',Tuesday:'Tue'};
+  const ph0=phFor(ST.wk);
+  const seen=new Set();
+  DAYS.forEach(dn=>{
+    // For Weekend days - only show one tab labeled Weekend, clicking opens whichever has a workout
+    const label=DAY_LABELS[dn];
+    if(label==='Weekend'&&seen.has('Weekend'))return;
+    seen.add(label);
+    // Find which day has the workout for this slot
+    const workoutDay=label==='Weekend'
+      ? (['Saturday','Sunday'].find(d=>ph0.days.some(dd=>dd.day===d))||'Saturday')
+      : dn;
+    const isDone=ST.wd['done__'+ST.wk+'__'+workoutDay];
+    const isActive=ST.day===workoutDay||(label==='Weekend'&&(ST.day==='Saturday'||ST.day==='Sunday'));
+    const b=document.createElement('button');
+    b.className='day-btn'+(isActive?' active':'')+(isDone?' done':'');
+    b.innerHTML=label+'<span class="day-dot-sm"></span>';
+    b.onclick=()=>{ST.day=workoutDay;renderDayView();};
+    dayBar.appendChild(b);
+  });
+  renderDayView();
+}
 
-            <hr className="dvd"/>
-            <div className="lbl">Downspouts</div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Removing Downspouts?</div>
-                <select className="sel" value={gutters.dsRemoving} onChange={e=>setGutters(g=>({...g,dsRemoving:e.target.value}))}>
-                  {["Yes","No","Partial"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div className="fg"><div className="fl">Downspout Size</div>
-                <select className="sel" value={gutters.dsSize} onChange={e=>setGutters(g=>({...g,dsSize:e.target.value}))}>
-                  {['2"x3"','3"x4"','4" Round','3" Round','Other'].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="frow">
-              <div className="fg"><div className="fl">Material</div>
-                <select className="sel" value={gutters.dsMaterial} onChange={e=>setGutters(g=>({...g,dsMaterial:e.target.value}))}>
-                  {["Aluminum","Copper","Steel","Vinyl","Zinc","Other"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-              <div className="fg"><div className="fl">Style</div>
-                <select className="sel" value={gutters.dsStyle} onChange={e=>setGutters(g=>({...g,dsStyle:e.target.value}))}>
-                  {["Rectangular","Round","Square","Other"].map(v=><option key={v}>{v}</option>)}
-                </select>
-              </div>
-            </div>
-            <div className="frow">
-              <div className="fg"><div className="fl">New DS Color</div>
-                <input className="fi" placeholder="White, Bronze, Custom..." value={gutters.dsColor} onChange={e=>setGutters(g=>({...g,dsColor:e.target.value}))}/>
-              </div>
-              <div className="fg"><div className="fl">Downspout Count</div>
-                <input className="fi" type="number" inputMode="numeric" placeholder="0" value={gutters.dsCount} onChange={e=>setGutters(g=>({...g,dsCount:e.target.value}))}/>
-              </div>
-            </div>
-            <div className="fg"><div className="fl">Downspout Condition / Notes</div>
-              <input className="fi" placeholder="Good, damaged, disconnected..." value={gutters.dsCondition} onChange={e=>setGutters(g=>({...g,dsCondition:e.target.value}))}/>
-            </div>
-          </div>
-        )}
+// Global skip registry - iOS Safari safe
+window._skipReg={};
+window._skipIdx=0;
+window._pendingSkip=null;
 
-        {/* ── REPORT TAB ── */}
-        {tab==="REPORT" && (
-          <div className="sec">
-            <div className="subtabs" style={{marginBottom:16}}>
-              {[["summary","Summary"],["email","✉ Email"],["settings","⚙ Setup"]].map(([k,l])=>(
-                <button key={k} className={`subtab${reportTab===k?" on":""}`} onClick={()=>setReportTab(k)}>{l}</button>
-              ))}
-            </div>
+function skipByIdx(i){
+  const p=window._skipReg[i];
+  if(!p)return;
+  const key='skipped__'+ST.wk+'__'+p.day+'__'+p.n;
+  if(p.skipped){
+    // Restore immediately - no confirmation needed
+    delete ST.wd[key];save();renderStr();
+  } else {
+    // Show in-app modal instead of confirm()
+    window._pendingSkip={key:key};
+    const title=document.getElementById('skip-modal-title');
+    const sub=document.getElementById('skip-modal-sub');
+    if(title)title.textContent='Remove "'+p.n+'"?';
+    if(sub)sub.textContent='It will be hidden from today\'s workout. Tap the ↩ button to restore it anytime.';
+    document.getElementById('skip-modal').classList.add('show');
+  }
+}
 
-            {/* Summary sub-tab */}
-            {reportTab==="summary" && (!hasData ? (
-              <div className="empty">No inspection data yet.<br/>Fill out the other tabs first.</div>
-            ) : (
-              <>
-                <div className="rphdr">
-                  <div className="rpjob">{job.address||"Unnamed Job"}</div>
-                  <div className="rpmeta">{[job.date,job.insurer,job.claim&&`Claim: ${job.claim}`].filter(Boolean).join("  ·  ")}</div>
-                  {job.inspector && <div className="rpmeta">Inspector: {job.inspector}</div>}
-                  {job.adjuster  && <div className="rpmeta">Adjuster: {job.adjuster}</div>}
-                </div>
-                {totalSq>0 && (
-                  <div className="rpblk">
-                    <div className="rpblk-ttl">Roof Measurements</div>
-                    {planes.map((p,i)=>{const sq=getSq(p);if(!sq)return null;const sh=SHAPES.find(s=>s.id===(p.shape||"rect"));return(
-                      <div key={p.id} className="rprow">
-                        <span className="rplbl">Plane {i+1}{p.label?` — ${p.label}`:""}<br/><span style={{fontSize:10,color:"#4b5563"}}>{sh?.label} · {p.pitch}</span></span>
-                        <span className="rpval">{sq}<span className="rpunit">SQ</span></span>
-                      </div>
-                    );})}
-                    <div className="rprow" style={{borderTop:"1px solid #252836",marginTop:4}}>
-                      <span style={{fontSize:12,color:"#ddd8ce",fontWeight:600}}>Total</span>
-                      <span style={{fontFamily:"'Bebas Neue',sans-serif",fontSize:28,color:"#e8640a"}}>{totalSq.toFixed(2)} SQ</span>
-                    </div>
-                  </div>
-                )}
-                {(roofInfo.pitch||roofInfo.deckingType||roofInfo.ventType) && (
-                  <div className="rpblk">
-                    <div className="rpblk-ttl">Roof Conditions</div>
-                    {[roofInfo.existingMaterial&&{l:"Material",v:roofInfo.existingMaterial},roofInfo.pitch&&{l:"Pitch",v:roofInfo.pitch},roofInfo.layers&&{l:"Layers",v:roofInfo.layers},roofInfo.deckingType&&{l:"Decking",v:`${roofInfo.deckingType} — ${roofInfo.deckingCondition}`},(roofInfo.ventType||roofInfo.ventCount)&&{l:"Ventilation",v:`${roofInfo.ventType||""}${roofInfo.ventCount?" ("+roofInfo.ventCount+")":""}`}].filter(Boolean).map((row,i)=>(
-                      <div key={i} className="rprow"><span className="rplbl">{row.l}</span><span className="rpval" style={{fontSize:13,textAlign:"right",maxWidth:"60%"}}>{row.v}</span></div>
-                    ))}
-                  </div>
-                )}
-                {(gutters.size||gutters.linearFt) && (
-                  <div className="rpblk">
-                    <div className="rpblk-ttl">Gutters & Downspouts</div>
-                    {[
-                      {l:"Removing",v:gutters.removing},
-                      {l:"Size",v:gutters.size},
-                      gutters.color&&{l:"New Color",v:gutters.color},
-                      {l:"Material",v:gutters.material},
-                      {l:"Style",v:gutters.style},
-                      gutters.linearFt&&{l:"Linear Feet",v:gutters.linearFt+" LF"},
-                      {l:"Remove DS",v:gutters.dsRemoving},
-                      {l:"DS Size",v:gutters.dsSize},
-                      gutters.dsColor&&{l:"DS Color",v:gutters.dsColor},
-                      {l:"DS Material",v:gutters.dsMaterial},
-                      {l:"DS Style",v:gutters.dsStyle},
-                      gutters.dsCount&&{l:"DS Count",v:gutters.dsCount},
-                    ].filter(Boolean).map((row,i)=>(
-                      <div key={i} className="rprow"><span className="rplbl">{row.l}</span><span className="rpval" style={{fontSize:13}}>{row.v}</span></div>
-                    ))}
-                  </div>
-                )}
-                {active.length>0 && (
-                  <div className="xblk">
-                    <div className="xttl">⬡ Xactimate Line Items</div>
-                    {active.map(c=><div key={c.id} className="xrow"><span className="xitem">{c.label}</span><span className="xqty">{counts[c.id]} {c.unit}</span></div>)}
-                  </div>
-                )}
-                {notes && <div className="rpblk"><div className="rpblk-ttl">Field Notes</div><div style={{fontSize:12,color:"#9ca3af",lineHeight:1.7}}>{notes}</div></div>}
-                <div className="action-row">
-                  <button className={`cpybtn${copied?" done":""}`} style={{flex:1}} onClick={copyText}>{copied?"✓ Copied":"Copy text"}</button>
-                  <button className="send-btn" onClick={()=>setReportTab("email")}>✉ Email Report</button>
-                </div>
-              </>
-            ))}
+function doSkip(){
+  if(!window._pendingSkip)return;
+  const key=window._pendingSkip.key;
+  ST.wd[key]=true;save();
+  closeSkipModal();
+  renderStr();
+}
 
-            {/* Email sub-tab */}
-            {reportTab==="email" && (
-              <div className="panel">
-                <div className="panel-title">Send Inspection Report</div>
-                <div className="fg">
-                  <div className="fl">Sending to</div>
-                  <div style={{fontSize:12,color:"#e8640a",marginTop:2}}>{ejsConfig.myEmail||"— not configured, go to Setup —"}</div>
-                </div>
-                <div className="fg">
-                  <div className="fl">Additional recipients <span style={{color:"#4b5563"}}>(comma separated)</span></div>
-                  <input className="fi" style={{marginTop:4}} placeholder="adjuster@insurance.com, office@co.com" value={extraTo} onChange={e=>setExtraTo(e.target.value)}/>
-                </div>
-                <div style={{fontSize:11,color:"#6b7280",marginBottom:10,lineHeight:1.5}}>
-                  Subject: <span style={{color:"#ddd8ce"}}>Roof Inspection — {job.address||"No Address"} · {job.date}</span>
-                </div>
-                <button className="send-btn" style={{width:"100%",marginTop:0}} onClick={sendEmail} disabled={sending||!ejsConfig.serviceId}>
-                  {sending?"Sending...":"Send Report"}
-                </button>
-                {!ejsConfig.serviceId && <div style={{fontSize:10,color:"#e8640a",marginTop:8,textAlign:"center"}}>⚠ Go to the Setup tab to configure EmailJS first</div>}
-                {sendStatus && <div className={`send-status ${sendStatus.ok?"send-ok":"send-err"}`}>{sendStatus.ok?"✓ ":"⚠ "}{sendStatus.msg}</div>}
-              </div>
-            )}
+function closeSkipModal(){
+  document.getElementById('skip-modal').classList.remove('show');
+  window._pendingSkip=null;
+}
 
-            {/* Settings sub-tab */}
-            {reportTab==="settings" && (
-              <div className="panel">
-                <div className="panel-title">EmailJS Setup</div>
-                <div className="setup-box">
-                  <div className="setup-title">One-time setup (5 min)</div>
-                  <div className="setup-step">1. Go to <a href="https://emailjs.com" target="_blank">emailjs.com</a> → create free account</div>
-                  <div className="setup-step">2. Add Email Service → connect your Elevation email → copy <strong>Service ID</strong></div>
-                  <div className="setup-step">3. Create Email Template → add <code style={{background:"#111318",padding:"1px 5px",borderRadius:3}}>{"{{html_body}}"}</code> in body → copy <strong>Template ID</strong></div>
-                  <div className="setup-step">4. Account → API Keys → copy <strong>Public Key</strong></div>
-                  <div className="setup-step">5. Paste all three below and you're done.</div>
-                </div>
-                {[{k:"myEmail",l:"Your Email Address",p:"you@elevation.com"},{k:"serviceId",l:"Service ID",p:"service_xxxxxxx"},{k:"templateId",l:"Template ID",p:"template_xxxxxxx"},{k:"publicKey",l:"Public Key",p:"xxxxxxxxxxxxxxxxxxxx"}].map(({k,l,p})=>(
-                  <div key={k} className="fg">
-                    <div className="fl">{l}</div>
-                    <input className="fi" placeholder={p} value={ejsConfig[k]||""} onChange={e=>setEjsConfig(c=>({...c,[k]:e.target.value}))}/>
-                  </div>
-                ))}
-                <div style={{fontSize:10,color:"#4b5563",marginTop:4}}>Note: refresh the page to reset these fields.</div>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </>
-  );
+function renderDayView(){
+  const DAYS=['Wednesday','Thursday','Friday','Saturday','Sunday','Monday','Tuesday'];
+  const DAY_LABELS={Wednesday:'Wed',Thursday:'Thu',Friday:'Fri',Saturday:'Weekend',Sunday:'Weekend',Monday:'Mon',Tuesday:'Tue'};
+  // Sync day tab highlights
+  const ph0=phFor(ST.wk);
+  document.querySelectorAll('.day-btn').forEach((b)=>{
+    const label=b.textContent.replace(/[●]/g,'').trim().replace(/\s+/g,'');
+    const fullLabel=b.innerHTML.includes('Wed')?'Wednesday':b.innerHTML.includes('Thu')?'Thursday':b.innerHTML.includes('Fri')?'Friday':b.innerHTML.includes('Weekend')?'Weekend':b.innerHTML.includes('Mon')?'Monday':'Tuesday';
+    if(fullLabel==='Weekend'){
+      const isDone=ST.wd['done__'+ST.wk+'__Saturday']||ST.wd['done__'+ST.wk+'__Sunday'];
+      const isActive=ST.day==='Saturday'||ST.day==='Sunday';
+      b.className='day-btn'+(isActive?' active':'')+(isDone?' done':'');
+    } else {
+      const dk='done__'+ST.wk+'__'+fullLabel;const isDone=ST.wd[dk];
+      b.className='day-btn'+(fullLabel===ST.day?' active':'')+(isDone?' done':'');
+    }
+  });
+  const ph=phFor(ST.wk);
+  const phaseLbl=document.getElementById('phase-lbl');
+  phaseLbl.innerHTML='<div style="padding:8px 0 2px"><span class="phase-badge" style="background:'+ph.color+'22;border:1px solid '+ph.color+'55;color:'+ph.color+';margin-bottom:0">'+ph.label+' · Week '+ST.wk+'</span></div>';
+  const cont=document.getElementById('scont');cont.innerHTML='';
+  const dayData=ph.days.find(d=>d.day===ST.day);
+  if(!dayData){
+    cont.innerHTML='<div class="workout-card" style="margin-top:8px"><div class="workout-header"><div><div class="workout-day-lbl" style="color:var(--text3)">'+ST.day+'</div><div class="workout-name">No workout in this slot</div></div></div><div style="padding:14px;font-size:13px;color:var(--text2);line-height:1.9">This slot has no workout scheduled. Try another slot or check the week.</div></div>';
+    return;
+  }
+  const wc=document.createElement('div');wc.className='workout-card';wc.style.marginTop='8px';
+  const dk='done__'+ST.wk+'__'+dayData.day;const done=ST.wd[dk];
+  const dc=DAYCOLS[dayData.type]||'#888';
+  const metconKey='metcon__'+ST.wk+'__'+dayData.day;const metconBest=ST.wd[metconKey]||'';
+  const togCall='togDoneDay("'+dk+'","'+dayData.day+'")';
+  const mcOnChange='logMetcon("'+metconKey+'",this.value,"'+dayData.day+'","'+dayData.metcon.type.replace(/"/g,"'")+'","'+dayData.metcon.desc.replace(/"/g,"'")+'")';
+  const mcOnClick='logMetcon("'+metconKey+'",document.getElementById(\'mc_'+dayData.day+'\').value,"'+dayData.day+'","'+dayData.metcon.type.replace(/"/g,"'")+'","'+dayData.metcon.desc.replace(/"/g,"'")+'")';
+  wc.innerHTML='<div class="workout-header"><div><div class="workout-day-lbl" style="color:'+dc+'">'+dayData.day+' - '+dayData.type+'</div><div class="workout-name">'+dayData.name+'</div></div>'
+    +'<button class="btn-done'+(done?' completed':'')+'" id="donebtn_'+dayData.day+'" onclick="'+togCall+'">'+(done?'Done':'Mark done')+'</button></div>'
+    +'<div class="cardio-banner">'+dayData.cardio+'</div>'
+    +'<div class="metcon-banner"><div class="metcon-title">'+dayData.metcon.type+'</div><div class="metcon-desc">'+dayData.metcon.desc+'</div>'
+    +'<div class="metcon-log-row"><input class="metcon-inp" id="mc_'+dayData.day+'" type="text" placeholder="mm:ss or rounds" value="'+metconBest+'" onchange="'+mcOnChange+'">'
+    +'<button class="btn-primary" style="font-size:11px;padding:8px 12px" onclick="'+mcOnClick+'">Save</button></div>'
+    +(metconBest?'<div class="metcon-best">Best: '+metconBest+'</div>':'')+'</div>';
+  for(const ex of dayData.exercises){
+    const plat=isPlat(ex.n,dayData.day);
+    const isSq=ex.m==='squat';const isF=ex.m&&ex.m!=='compound'&&ex.m!=='squat';
+    const isLogged=!!(ST.wd[dayData.day+'__'+ex.n]&&ST.wd[dayData.day+'__'+ex.n].length);
+    const hist=exHist(ex.n,dayData.day);
+    const div=document.createElement('div');
+    div.className='ex-row'+(plat?' plateau':isLogged?' logged':isSq?' squat-prog':isF?' focus-muscle':'');
+    const mt=ex.m&&MTAGS[ex.m]?'<span class="mtag '+MTAGS[ex.m]+'">'+MLBLS[ex.m]+'</span>':'';
+    const ni=ex.note?'<div class="ex-note-s">'+ex.note+'</div>':'';
+    const noteKey='note__'+dayData.day+'__'+ex.n;const savedNote=ST.wd[noteKey]||'';
+    const prevWkHist=hist.find(h=>h.week===(ST.wk-1));
+    const prevBadge=prevWkHist?'<div style="font-size:10px;color:var(--amber);margin-top:4px;padding:2px 7px;background:rgba(245,158,11,0.1);border-radius:5px;display:inline-block">Wk'+(ST.wk-1)+' best: '+prevWkHist.bestWeight+'lbs × '+prevWkHist.bestReps+'</div>':'';
+    const exNameEnc=encodeURIComponent(ex.n);const dayNameEnc=encodeURIComponent(dayData.day);
+    const skipKey='skipped__'+ST.wk+'__'+dayData.day+'__'+ex.n;
+    const isSkipped=ST.wd[skipKey];
+    // Skip button - always tappable even when skipped
+    const skipBtnLabel=isSkipped?'↩':'×';
+    const skipBtnBg=isSkipped?'rgba(59,130,246,0.15)':'rgba(255,255,255,0.05)';
+    const skipBtnColor=isSkipped?'var(--blue)':'var(--text3)';
+    const _si=window._skipIdx++;
+    window._skipReg[_si]={n:ex.n,day:dayData.day,skipped:isSkipped};
+    const skipBtn='<button type="button" onclick="skipByIdx('+_si+')" style="background:'+skipBtnBg+';border:1px solid var(--border2);color:'+skipBtnColor+';font-size:18px;cursor:pointer;width:40px;height:40px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:8px;-webkit-appearance:none;touch-action:manipulation;user-select:none;-webkit-user-select:none;">'+skipBtnLabel+'</button>';
+    // Build ex-top with skip button INSIDE the flex container
+    let top='<div class="ex-top" style="align-items:center;gap:4px">'
+      +'<div style="flex:1;min-width:0"><div class="ex-name">'+ex.n+(isSkipped?'<span style="font-size:9px;color:var(--red);margin-left:6px;background:var(--red-dim);padding:1px 6px;border-radius:4px">Skipped</span>':'')+'</div>'
+      +'<div class="ex-meta">'+ex.sets+'×'+ex.reps+' · '+ex.eq+'</div>'+mt+prevBadge+ni+'</div>';
+    if(plat)top+='<div style="display:flex;align-items:center;gap:4px"><div class="plateau-tag"><div class="pdot"></div>PLATEAU</div>'+skipBtn+'</div>';
+    else top+=skipBtn;
+    top+='</div>';
+    if(isSkipped){div.style.opacity='0.5';}
+    const ns=typeof ex.sets==='number'?ex.sets:1;
+    let sc='<div class="sets-container">';
+    for(let s=1;s<=ns;s++){
+      const sk=ST.wk+'__'+dayData.day+'__'+ex.n+'__s'+s;const sv=ST.wd[sk]||{};
+      const sug=getSuggest(ex.n,dayData.day,s);
+      const curWt=sv.wt!==undefined&&sv.wt!==''?parseFloat(sv.wt)||0:sug.wt;
+      const curReps=sv.reps!==undefined&&sv.reps!==''?parseInt(sv.reps)||0:sug.reps;
+      const pw=sug.prevWt||0;const pr=sug.prevReps||0;
+      const isPR=(curWt>pw&&pw>0&&sv.wt!==undefined&&sv.wt!=='')||(curReps>pr&&pr>0&&sv.reps!==undefined&&sv.reps!=='');
+      const hasData=sv.wt!==undefined&&sv.wt!=='';
+      const isPreFill=!hasData&&curWt>0;
+      const rowCls=isPR?'pr-set':hasData?'done-set':'';
+      const tgtTxt=pw>0?'Last: '+pw+'lbs × '+pr+' reps — beat it':curWt>0?'Suggested: '+curWt+'lbs':'First time — log it';
+      const exEnc=encodeURIComponent(ex.n);const dayEnc=encodeURIComponent(dayData.day);
+      const wtInc=getWtIncrement(ex.n);
+      sc+='<div class="set-row '+rowCls+'" id="sr__'+sk+'">'
+        +'<div class="set-num">S'+s+'</div>'
+        +'<div class="set-field"><div class="set-field-lbl">Weight</div>'
+        +'<div class="adj-row">'
+        +'<button class="adj-btn" data-sk="'+sk+'" data-f="wt" data-d="-'+wtInc+'" data-n="'+exEnc+'" data-day="'+dayEnc+'" data-s="'+s+'" onclick="adjFromBtn(this)">−</button>'
+        +'<div class="set-val-display'+(isPreFill?' prefill':isPR?' pr-val':'')+'" id="wv__'+sk+'">'+(curWt||'—')+'</div>'
+        +'<button class="adj-btn" data-sk="'+sk+'" data-f="wt" data-d="'+wtInc+'" data-n="'+exEnc+'" data-day="'+dayEnc+'" data-s="'+s+'" onclick="adjFromBtn(this)">+</button>'
+        +'</div></div>'
+        +'<div class="set-sep">×</div>'
+        +'<div class="set-field"><div class="set-field-lbl">Reps</div>'
+        +'<div class="adj-row">'
+        +'<button class="adj-btn" data-sk="'+sk+'" data-f="reps" data-d="-1" data-n="'+exEnc+'" data-day="'+dayEnc+'" data-s="'+s+'" onclick="adjFromBtn(this)">−</button>'
+        +'<div class="set-val-display'+(isPreFill?' prefill':isPR?' pr-val':'')+'" id="rv__'+sk+'">'+(curReps||'—')+'</div>'
+        +'<button class="adj-btn" data-sk="'+sk+'" data-f="reps" data-d="1" data-n="'+exEnc+'" data-day="'+dayEnc+'" data-s="'+s+'" onclick="adjFromBtn(this)">+</button>'
+        +'</div></div>'
+        +(isPR?'<div class="pr-badge">PR</div>':'')
+        +'</div>'
+        +'<div class="set-target'+(isPR?' beat':'')+'">'+tgtTxt+'</div>';
+    }
+    sc+='</div>';
+    const nkEnc=encodeURIComponent(noteKey);
+    const noteHtml='<span class="note-toggle" data-nk="'+nkEnc+'" onclick="togNoteBtn(this)">'+(savedNote?'Edit note':'+ Add note')+'</span>'
+      +'<div class="note-area'+(savedNote?' open':'')+'">'
+      +'<textarea class="note-input" placeholder="e.g. slow eccentric, felt strong..." data-nk="'+nkEnc+'" onchange="saveExNoteBtn(this)">'+savedNote+'</textarea></div>';
+    div.innerHTML=top+sc+noteHtml;wc.appendChild(div);
+  }
+  // Add exercise panel at bottom of workout card
+  const addedKey='added__'+ST.wk+'__'+dayData.day;
+  const addedExercises=ST.wd[addedKey]||[];
+  // Render any already-added exercises
+  addedExercises.forEach(ex=>{
+    const div=document.createElement('div');div.className='ex-row added-ex-row';
+    const exEnc2=encodeURIComponent(ex.n);const dayEnc2=encodeURIComponent(dayData.day);
+    const wtInc2=getWtIncrement(ex.n);
+    let addedTop='<div class="ex-top"><div><div class="ex-name">'+ex.n+' <span style="font-size:9px;color:var(--blue);margin-left:4px">+ Added</span></div><div class="ex-meta">3×10-12</div></div>'
+      +'<button style="background:var(--red-dim);border:1px solid var(--red);border-radius:6px;color:var(--red);font-size:10px;font-family:inherit;padding:3px 8px;cursor:pointer" onclick="removeAddedEx(\''+dayData.day+'\',\''+ex.n.replace(/'/g,"\\'")+'\')">Remove</button></div>';
+    let addedSets='<div class="sets-container">';
+    for(let s=1;s<=3;s++){
+      const sk2=ST.wk+'__'+dayData.day+'__'+ex.n+'__s'+s;const sv2=ST.wd[sk2]||{};
+      const sug2=getSuggest(ex.n,dayData.day,s);
+      const cw2=sv2.wt!==undefined&&sv2.wt!==''?parseFloat(sv2.wt)||0:sug2.wt;
+      const cr2=sv2.reps!==undefined&&sv2.reps!==''?parseInt(sv2.reps)||0:sug2.reps;
+      const hasD2=sv2.wt!==undefined&&sv2.wt!=='';
+      addedSets+='<div class="set-row'+(hasD2?' done-set':'')+'" id="sr__'+sk2+'">'
+        +'<div class="set-num">S'+s+'</div>'
+        +'<div class="set-field"><div class="set-field-lbl">Weight</div><div class="adj-row">'
+        +'<button class="adj-btn" data-sk="'+sk2+'" data-f="wt" data-d="-'+wtInc2+'" data-n="'+exEnc2+'" data-day="'+dayEnc2+'" data-s="'+s+'" onclick="adjFromBtn(this)">−</button>'
+        +'<div class="set-val-display" id="wv__'+sk2+'">'+(cw2||'—')+'</div>'
+        +'<button class="adj-btn" data-sk="'+sk2+'" data-f="wt" data-d="'+wtInc2+'" data-n="'+exEnc2+'" data-day="'+dayEnc2+'" data-s="'+s+'" onclick="adjFromBtn(this)">+</button>'
+        +'</div></div>'
+        +'<div class="set-sep">×</div>'
+        +'<div class="set-field"><div class="set-field-lbl">Reps</div><div class="adj-row">'
+        +'<button class="adj-btn" data-sk="'+sk2+'" data-f="reps" data-d="-1" data-n="'+exEnc2+'" data-day="'+dayEnc2+'" data-s="'+s+'" onclick="adjFromBtn(this)">−</button>'
+        +'<div class="set-val-display" id="rv__'+sk2+'">'+(cr2||'—')+'</div>'
+        +'<button class="adj-btn" data-sk="'+sk2+'" data-f="reps" data-d="1" data-n="'+exEnc2+'" data-day="'+dayEnc2+'" data-s="'+s+'" onclick="adjFromBtn(this)">+</button>'
+        +'</div></div></div>';
+    }
+    addedSets+='</div>';
+    div.innerHTML=addedTop+addedSets;wc.appendChild(div);
+  });
+  // Add the dropdown panel
+  const addPanelDiv=document.createElement('div');
+  addPanelDiv.innerHTML=buildAddExPanel(dayData.day);
+  wc.appendChild(addPanelDiv);
+  cont.appendChild(wc);
+}
+
+function togDoneDay(k,dayName){
+  ST.wd[k]=!ST.wd[k];
+  const btn=document.getElementById('donebtn_'+dayName);
+  if(btn){btn.textContent=ST.wd[k]?'✓ Done':'Mark done';btn.className='btn-done'+(ST.wd[k]?' completed':'');}
+  document.querySelectorAll('.day-btn').forEach((b,i)=>{
+    const DAYS2=['Wednesday','Thursday','Friday','Saturday','Sunday','Monday','Tuesday'];
+    if(DAYS2[i]===dayName){const dk2='done__'+ST.wk+'__'+dayName;b.className='day-btn active'+(ST.wd[dk2]?' done':'');}
+  });
+  save();
 }
 
 
-    const root = ReactDOM.createRoot(document.getElementById('root'));
-    root.render(React.createElement(App));
-    document.getElementById('loading').style.display = 'none';
-  </script>
+function adjVal(sk,field,delta,n,day,s){
+  if(!ST.wd[sk])ST.wd[sk]={};
+  // If not yet saved this session, seed from the pre-fill (last week's value) so first tap adjusts from there
+  let cur;
+  if(ST.wd[sk][field]!==undefined && ST.wd[sk][field]!==''){
+    cur=parseFloat(ST.wd[sk][field])||0;
+  } else {
+    const sug0=getSuggest(n,day,s);
+    cur=field==='wt'?(sug0.wt||0):(sug0.reps||0);
+  }
+  const neo=Math.max(0,cur+delta);
+  ST.wd[sk][field]=neo.toString();
+  const el=document.getElementById((field==='wt'?'wv__':'rv__')+sk);
+  if(el)el.textContent=neo||'--';
+  updHist(n,day,ST.wk);save();
+  const sug=getSuggest(n,day,s);const hist=exHist(n,day);const last=hist[0]||hist.find(h=>h.week===(ST.wk-1))||{};
+  const pw=last['s'+s+'_wt']?parseFloat(last['s'+s+'_wt']):0;const pr=last['s'+s+'_reps']?parseInt(last['s'+s+'_reps']):0;
+  const curWt=parseFloat(ST.wd[sk].wt)||0;const curReps=parseInt(ST.wd[sk].reps)||0;
+  const isPR=(curWt>pw&&pw>0)||(curReps>pr&&pr>0);const hasData=ST.wd[sk].wt||ST.wd[sk].reps;
+  // Update only the row class - no full page rerender
+  const row=document.getElementById('sr__'+sk);
+  if(row){
+    const newCls='set-row '+(isPR?'pr-set':hasData?'done-set':'');
+    if(row.className!==newCls)row.className=newCls;
+  }
+  // Update plateau count in dashboard without rerendering
+  const dpEl=document.getElementById('dp');
+  if(dpEl)dpEl.textContent=countPlat();
+  // Fire rest timer when reps are logged (set complete)
+  if(field==='reps' && neo > 0){
+    const ph=phFor(ST.wk);const dayData=ph.days.find(d=>d.day===day);
+    const ex=dayData?dayData.exercises.find(e=>e.n===n):null;
+    const totalSets=ex?ex.sets:3;
+    const setNum=parseInt(s);
+    let nextEx=null;
+    if(ex&&dayData&&setNum>=totalSets){
+      const exIdx=dayData.exercises.findIndex(e=>e.n===n);
+      if(exIdx>=0&&exIdx+1<dayData.exercises.length)nextEx=dayData.exercises[exIdx+1].n;
+    } else if(ex&&dayData){
+      // Show next set hint - same exercise
+      nextEx=ex.n+' set '+(setNum+1);
+    }
+    startRest(n,setNum,totalSets,nextEx);
+  }
+}
+
+function logMetcon(key,val,day,type,desc){
+  if(!val)return;ST.wd[key]=val;
+  if(!ST.metconHistory)ST.metconHistory=[];
+  const idx=ST.metconHistory.findIndex(m=>m.key===key);
+  const entry={key,day,week:ST.wk,type,desc,result:val,date:new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'})};
+  if(idx>=0)ST.metconHistory[idx]=entry;else ST.metconHistory.unshift(entry);
+  save();
+}
+
+function togDone(k,btn){ST.wd[k]=!ST.wd[k];if(btn){btn.textContent=ST.wd[k]?'✓ Done':'Mark done';btn.className='btn-done'+(ST.wd[k]?' completed':'');}save();}
+function updHist(n,day,wk){
+  const k=exk(n,day);const ph=phFor(wk);const dd=ph.days.find(d=>d.day===day);if(!dd)return;
+  const ex=dd.exercises.find(e=>e.n===n);if(!ex)return;
+  let bw=0,br=0;const sd={};const ns=typeof ex.sets==='number'?ex.sets:1;
+  for(let s=1;s<=ns;s++){const sk=wk+'__'+day+'__'+n+'__s'+s;const sv=ST.wd[sk]||{};if(sv.wt)sd['s'+s+'_wt']=sv.wt;if(sv.reps)sd['s'+s+'_reps']=sv.reps;if(parseFloat(sv.wt)>bw)bw=parseFloat(sv.wt);if(parseInt(sv.reps)>br)br=parseInt(sv.reps);}
+  sd.bestWeight=bw;sd.bestReps=br;sd.week=wk;sd.date=new Date().toLocaleDateString();
+  if(!ST.wd[k])ST.wd[k]=[];const ei=ST.wd[k].findIndex(h=>h.week===wk);
+  if(ei>=0)ST.wd[k][ei]=sd;else ST.wd[k].unshift(sd);if(ST.wd[k].length>8)ST.wd[k].pop();
+}
+function saveExNote(key,val){ST.wd[key]=val;save();}
+function togNote(el,key){const area=el.nextElementSibling;area.classList.toggle('open');el.textContent=area.classList.contains('open')?(ST.wd[key]?'Edit note':'+ Add note'):'+ Add note';}
+
+function renderMeals(){
+  const el=document.getElementById('macc');el.innerHTML='';
+  MEALS.forEach((day,i)=>{
+    const open=i===0;const tl=day.type==='rest'?'Rest day':'Training';
+    const mp='<span style="background:rgba(59,130,246,0.12);color:#60a5fa;padding:2px 6px;border-radius:5px;font-size:10px">P'+day.p+'</span><span style="background:rgba(34,197,94,0.1);color:#4ade80;padding:2px 6px;border-radius:5px;font-size:10px;margin-left:3px">C'+day.c+'</span><span style="background:rgba(245,158,11,0.12);color:#fbbf24;padding:2px 6px;border-radius:5px;font-size:10px;margin-left:3px">F'+day.f+'</span>';
+    const acc=document.createElement('div');acc.className='day-acc';
+    acc.innerHTML='<div class="day-hdr" onclick="togDay('+i+')"><div style="display:flex;align-items:center"><div class="day-dot" style="background:'+day.color+'"></div><div><div class="day-name-t">'+day.day+'</div><div class="day-cal-t">'+day.cal.toLocaleString()+' cal - '+tl+'</div></div></div><div style="display:flex;align-items:center;gap:6px"><div>'+mp+'</div><div class="day-chev'+(open?' open':'')+'" id="chv'+i+'">v</div></div></div><div class="day-body'+(open?' open':'')+'" id="db'+i+'"></div>';
+    el.appendChild(acc);buildDayBody(day,i);
+  });
+}
+function buildDayBody(day,i){
+  const b=document.getElementById('db'+i);if(!b)return;let h='';
+  day.meals.forEach((m,mi)=>{
+    const mk='meal__'+day.day+'__'+mi;const hit=ST.wd[mk]||false;
+    const pk=m.pk?'<div class="pk-tag">'+m.pk+'</div>':'';
+    h+='<div class="meal-row"><div class="meal-chk'+(hit?' hit':'')+'" onclick="togMeal(\''+mk+'\',this)"></div><div class="meal-content"><div class="meal-time-l">'+m.t+'</div><div class="meal-food-t">'+m.f+'</div>'+pk+'<div class="meal-mac"><span class="mm" style="color:var(--blue)">'+m.cal+' cal</span><span class="mm">P '+m.p+'g</span><span class="mm">C '+m.c+'g</span><span class="mm">F '+m.fa+'g</span></div></div></div>';
+  });
+  const tot=day.meals.reduce((a,m)=>({cal:a.cal+m.cal,p:a.p+m.p,c:a.c+m.c,f:a.f+m.fa}),{cal:0,p:0,c:0,f:0});
+  h+='<div class="day-totals"><div class="dt-item"><div class="dt-val" style="color:var(--blue)">'+tot.cal+'</div><div class="dt-lbl">Calories</div></div><div class="dt-item"><div class="dt-val" style="color:#60a5fa">'+tot.p+'g</div><div class="dt-lbl">Protein</div></div><div class="dt-item"><div class="dt-val" style="color:#4ade80">'+tot.c+'g</div><div class="dt-lbl">Carbs</div></div><div class="dt-item"><div class="dt-val" style="color:#fbbf24">'+tot.f+'g</div><div class="dt-lbl">Fat</div></div></div>';
+  b.innerHTML=h;
+}
+function togMeal(k,el){ST.wd[k]=!ST.wd[k];el.classList.toggle('hit',ST.wd[k]);save();}
+function togDay(i){const b=document.getElementById('db'+i);const c=document.getElementById('chv'+i);const o=b.classList.contains('open');b.classList.toggle('open',!o);c.classList.toggle('open',!o);}
+function toggleAll(open){MEALS.forEach((_,i)=>{const b=document.getElementById('db'+i);const c=document.getElementById('chv'+i);if(b)b.classList.toggle('open',open);if(c)c.classList.toggle('open',open);});}
+
+function renderGroc(){
+  const el=document.getElementById('glist');el.innerHTML='';let tot=0,listed=0,bought=0;
+  for(const[cat,items] of Object.entries(GROC)){
+    const sec=document.createElement('div');sec.className='groc-section';sec.innerHTML='<div class="groc-sec-t">'+cat+'</div>';
+    items.forEach(item=>{
+      const k='g__'+item.n;const st=ST.groc[k]||0;tot++;if(st>=1)listed++;if(st>=2)bought++;
+      const row=document.createElement('div');row.className='groc-item';
+      row.innerHTML='<div class="groc-chks">'
+        +'<div class="groc-chk'+(st>=1?' listed':'')+'" onclick="togGroc(\''+k+'\',1,this)" title="Add to list">L</div>'
+        +'<div class="groc-chk'+(st>=2?' bought':'')+'" onclick="togGroc(\''+k+'\',2,this)" title="Bought">&#10003;</div>'
+        +'</div><span class="groc-name'+(st>=2?' bought-t':'')+'">'+item.n+'</span><span class="groc-qty">'+item.q+'</span>';
+      sec.appendChild(row);
+    });
+    el.appendChild(sec);
+  }
+  document.getElementById('gc').textContent=listed;document.getElementById('gb').textContent=bought;
+}
+function togGroc(k,level,el){
+  const cur=ST.groc[k]||0;ST.groc[k]=cur>=level?0:level;save();renderGroc();
+}
+function clearGroc(){if(confirm('Clear all grocery checks?')){ST.groc={};save();renderGroc();}}
+
+function renderSupps(){
+  const today=new Date().toDateString();
+  const renderList=(items,containerId,prefix)=>{
+    const el=document.getElementById(containerId);el.innerHTML='';
+    items.forEach((s,i)=>{
+      const k=prefix+'__'+today+'__'+i;const ck=ST.suppAm&&ST.suppAm[k]||ST.suppPm&&ST.suppPm[k];
+      const div=document.createElement('div');div.className='supp-item';
+      div.innerHTML='<div><div class="supp-name">'+s.n+'</div><div class="supp-detail">'+s.d+'</div></div><button class="chk-btn'+(ck?' checked':'')+'" onclick="togSupp(\''+k+'\',\''+prefix+'\',this)"></button>';
+      el.appendChild(div);
+    });
+  };
+  renderList(SUPPAM,'supp-am','am');renderList(SUPPPM,'supp-pm','pm');
+}
+function togSupp(k,prefix,btn){
+  if(prefix==='am'){if(!ST.suppAm)ST.suppAm={};ST.suppAm[k]=!ST.suppAm[k];btn.className='chk-btn'+(ST.suppAm[k]?' checked':'');}
+  else{if(!ST.suppPm)ST.suppPm={};ST.suppPm[k]=!ST.suppPm[k];btn.className='chk-btn'+(ST.suppPm[k]?' checked':'');}
+  save();
+}
+function resetSupps(){const today=new Date().toDateString();if(!ST.suppAm)ST.suppAm={};if(!ST.suppPm)ST.suppPm={};Object.keys(ST.suppAm).forEach(k=>{if(k.includes(today))delete ST.suppAm[k];});Object.keys(ST.suppPm).forEach(k=>{if(k.includes(today))delete ST.suppPm[k];});save();renderSupps();}
+
+function renderProg(){
+  const sel=document.getElementById('prog-ex-sel');
+  const allEx=new Set();PH.forEach(ph=>ph.days.forEach(d=>d.exercises.forEach(ex=>allEx.add(ex.n))));
+  if(sel.options.length<=1)allEx.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o);});
+  renderExProg();renderMetconProg();renderWatchProg();renderWeekProg();
+}
+
+function renderExProg(){
+  const sel=document.getElementById('prog-ex-sel');const n=sel.value;const el=document.getElementById('prog-ex-tbl');
+  if(!n){el.innerHTML='<div style="font-size:11px;color:var(--text3)">Select an exercise above to see your progression.</div>';return;}
+  const allDays=[];PH.forEach(ph=>ph.days.forEach(d=>{if(d.exercises.find(e=>e.n===n))allDays.push(d.day);}));
+  const day=allDays[0]||'';const hist=exHist(n,day);
+  if(!hist.length){el.innerHTML='<div style="font-size:11px;color:var(--text3)">No sessions logged yet for this exercise.</div>';return;}
+  let h='<table class="ptable"><tr><th>Session</th><th>Best wt</th><th>Best reps</th><th>Date</th></tr>';
+  hist.forEach((s,i)=>{const isPR=i===0;h+='<tr><td>Week '+s.week+'</td><td class="'+(isPR?'pr':'pv')+'">'+s.bestWeight+'lbs</td><td class="'+(isPR?'pr':'pv')+'">'+s.bestReps+'</td><td>'+s.date+'</td></tr>';});
+  h+='</table>';el.innerHTML=h;
+}
+
+function renderMetconProg(){
+  const el=document.getElementById('prog-metcon');
+  if(!ST.metconHistory||!ST.metconHistory.length){el.innerHTML='<div style="font-size:11px;color:var(--text3)">Log metcon times in the Strength tab to see comparisons here.</div>';return;}
+  el.innerHTML=ST.metconHistory.map(m=>'<div class="metcon-hi"><div class="metcon-hi-info"><div class="metcon-hi-name">'+m.day+' - Week '+m.week+'</div><div class="metcon-hi-date">'+m.desc+'</div><div style="font-size:10px;color:var(--text3);margin-top:2px">'+m.date+'</div></div><div style="text-align:right"><div class="metcon-hi-time">'+m.result+'</div><div class="metcon-hi-lbl">'+m.type+'</div></div></div>').join('');
+}
+
+function renderWatchProg(){
+  const el=document.getElementById('prog-watch');
+  if(!ST.watchHistory||!ST.watchHistory.length){el.innerHTML='<div style="font-size:11px;color:var(--text3)">Scan Watch screenshots on the Dashboard to build your history.</div>';return;}
+  el.innerHTML=ST.watchHistory.map(w=>'<div class="watch-hi"><div class="watch-hi-hdr"><span class="watch-hi-date">'+w.date+(w.start?' - '+w.start:'')+'</span><span class="watch-hi-type">'+(w.type==='str'?'Strength':'Metcon')+'</span></div><div style="font-size:12px;font-weight:600;margin-bottom:8px">'+w.label+'</div><div class="watch-hi-grid"><div class="watch-hi-stat"><div class="watch-hi-val" style="color:var(--green)">'+(w.activeCal||'--')+'</div><div class="watch-hi-lbl">Active cal</div></div><div class="watch-hi-stat"><div class="watch-hi-val">'+(w.totalCal||'--')+'</div><div class="watch-hi-lbl">Total cal</div></div><div class="watch-hi-stat"><div class="watch-hi-val">'+(w.avgHR?w.avgHR+'bpm':'--')+'</div><div class="watch-hi-lbl">Avg HR</div></div><div class="watch-hi-stat"><div class="watch-hi-val">'+(w.duration||'--')+'</div><div class="watch-hi-lbl">Duration</div></div></div></div>').join('');
+}
+
+function renderWeekProg(){
+  const el=document.getElementById('prog-wk');
+  const weeks={};(ST.watchHistory||[]).forEach(w=>{const wk='Wk 1';if(!weeks[wk])weeks[wk]={activeCal:0,totalCal:0,sessions:0};weeks[wk].activeCal+=w.activeCal||0;weeks[wk].totalCal+=w.totalCal||0;weeks[wk].sessions++;});
+  if(!Object.keys(weeks).length){el.innerHTML='<div style="font-size:11px;color:var(--text3)">Complete sessions to see weekly totals here.</div>';return;}
+  el.innerHTML=Object.entries(weeks).map(([wk,d])=>'<div class="watch-hi"><div style="font-size:13px;font-weight:700;margin-bottom:8px">'+wk+'</div><div class="watch-hi-grid"><div class="watch-hi-stat"><div class="watch-hi-val" style="color:var(--green)">'+d.activeCal+'</div><div class="watch-hi-lbl">Active cal</div></div><div class="watch-hi-stat"><div class="watch-hi-val">'+d.totalCal+'</div><div class="watch-hi-lbl">Total cal</div></div><div class="watch-hi-stat"><div class="watch-hi-val">'+d.sessions+'</div><div class="watch-hi-lbl">Sessions</div></div></div></div>').join('');
+}
+
+function renderRehab(){
+  const el=document.getElementById('rlist');el.innerHTML='';const today=new Date().toDateString();
+  REHAB.forEach((r,i)=>{const k='rh_'+today+'_'+i;const ck=ST.rehab[k];const div=document.createElement('div');div.className='rehab-item';div.innerHTML='<div style="flex:1"><div style="font-size:13px;font-weight:500">'+r.n+'</div><div style="font-size:10px;color:var(--text3);margin-top:2px">'+r.s+' - '+r.side+' - '+r.note+'</div></div><button class="chk-btn'+(ck?' checked':'')+'" onclick="togR(\''+k+'\',this)"></button>';el.appendChild(div);});
+  if(ST.notes&&ST.notes.length){const ta=document.getElementById('rnotes');if(ta)ta.value=ST.notes[0]||'';}
+}
+function togR(k,b){ST.rehab[k]=!ST.rehab[k];b.className='chk-btn'+(ST.rehab[k]?' checked':'');save();}
+function saveNotes(){const ta=document.getElementById('rnotes');if(!ta)return;const v=ta.value;if(!ST.notes)ST.notes=[];ST.notes.unshift(v);if(ST.notes.length>10)ST.notes.pop();save();const btn=document.querySelector('#tab-rehab .btn-primary');if(btn){btn.textContent='Saved';setTimeout(()=>btn.textContent='Save note',1500);}}
+
+function toggleSauna(){const b=document.getElementById('sb');if(!ST.saunaOn){ST.saunaOn=true;b.textContent='Stop';b.className='tbtn stop';ST.saunaInt=setInterval(()=>{ST.saunaS++;const m=Math.floor(ST.saunaS/60).toString().padStart(2,'0');const s=(ST.saunaS%60).toString().padStart(2,'0');document.getElementById('st').textContent=m+':'+s;},1000);}else{clearInterval(ST.saunaInt);ST.saunaOn=false;b.textContent='Resume';b.className='tbtn start';}}
+function resetSauna(){clearInterval(ST.saunaInt);ST.saunaOn=false;ST.saunaS=0;document.getElementById('st').textContent='00:00';const b=document.getElementById('sb');b.textContent='Start';b.className='tbtn start';}
+
+function saveApiKey(){
+  const v=document.getElementById('api-key-input').value.trim();
+  try{localStorage.setItem('forge_api_key',v);}catch(e){}
+  const st=document.getElementById('api-key-status');
+  if(st){st.textContent=v?'API key saved - ready to scan':'No API key saved';st.style.color=v?'var(--green)':'var(--text3)';}
+}
+function loadApiKey(){
+  try{const k=localStorage.getItem('forge_api_key')||'';const inp=document.getElementById('api-key-input');const st=document.getElementById('api-key-status');if(inp)inp.value=k;if(st){st.textContent=k?'API key saved - ready to scan':'No API key - add below';st.style.color=k?'var(--green)':'var(--text3)';}}catch(e){}
+}
+function triggerScan(t){
+  const k=localStorage.getItem('forge_api_key')||'';
+  if(!k||!k.startsWith('sk-ant')){alert('Add your Anthropic API key in Settings first.\nGet a free key at console.anthropic.com\nAdd $5 credit to activate.');showTab('cfg');return;}
+  document.getElementById('wf-'+t).click();
+}
+async function handleWatchImg(event,scanType){
+  const file=event.target.files[0];if(!file)return;
+  const statusEl=document.getElementById('scan-status');const resultEl=document.getElementById('scan-result');
+  statusEl.style.display='block';resultEl.style.display='none';statusEl.innerHTML='Reading your Watch data...';statusEl.style.color='var(--blue)';
+  try{
+    const base64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=()=>rej(new Error('Failed to read image'));r.readAsDataURL(file);});
+    const apiKey=localStorage.getItem('forge_api_key')||'';
+    const resp=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:600,messages:[{role:'user',content:[{type:'image',source:{type:'base64',media_type:file.type||'image/jpeg',data:base64}},{type:'text',text:'Apple Watch or iPhone Fitness app workout summary. Extract all visible stats and return ONLY JSON no other text: {"date":"string or null","workout_type":"string or null","duration":"string or null","active_calories":number_or_null,"total_calories":number_or_null,"avg_hr":number_or_null,"hr_range":"string or null","start_time":"string or null","end_time":"string or null"}'}]}]})});
+    if(!resp.ok){const e=await resp.json();throw new Error(e.error?.message||'API error '+resp.status);}
+    const data=await resp.json();const raw=data.content[0].text.trim().replace(/```json|```/g,'').trim();
+    let parsed;try{parsed=JSON.parse(raw);}catch(e){throw new Error('Could not read image - try a clearer screenshot');}
+    ST.lastScan={...parsed,scanType};save();
+    statusEl.style.display='none';resultEl.style.display='block';
+    const fields=[{k:'date',l:'Date'},{k:'workout_type',l:'Workout'},{k:'start_time',l:'Start'},{k:'end_time',l:'End'},{k:'duration',l:'Duration'},{k:'active_calories',l:'Active cal'},{k:'total_calories',l:'Total cal'},{k:'avg_hr',l:'Avg HR'},{k:'hr_range',l:'HR range'}];
+    let h='<div style="background:var(--surface2);border-radius:12px;padding:14px"><div style="font-size:11px;font-weight:600;color:var(--green);margin-bottom:10px;text-transform:uppercase">Scan complete</div>';
+    fields.forEach(f=>{if(parsed[f.k]!==null&&parsed[f.k]!==undefined){const v=f.k==='avg_hr'?parsed[f.k]+' bpm':(f.k==='active_calories'||f.k==='total_calories')?parsed[f.k]+' cal':parsed[f.k];h+='<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:13px"><span style="color:var(--text2)">'+f.l+'</span><span style="font-weight:600;color:var(--blue)">'+v+'</span></div>';}});
+    h+='<button onclick="confirmScan()" class="btn-primary" style="width:100%;margin-top:12px">Save to Dashboard</button></div>';
+    resultEl.innerHTML=h;
+  }catch(err){statusEl.innerHTML='Error: '+err.message;statusEl.style.color='var(--red)';}
+  event.target.value='';
+}
+function confirmScan(){
+  const s=ST.lastScan;if(!s)return;
+  if(!ST.watchHistory)ST.watchHistory=[];
+  const entry={date:s.date||new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'}),type:s.scanType,label:s.workout_type||'Workout',start:s.start_time,end:s.end_time,duration:s.duration,activeCal:s.active_calories,totalCal:s.total_calories,avgHR:s.avg_hr,hrRange:s.hr_range};
+  ST.watchHistory.unshift(entry);if(ST.watchHistory.length>20)ST.watchHistory.pop();save();
+  document.getElementById('scan-result').style.display='none';
+  document.getElementById('scan-status').style.display='block';document.getElementById('scan-status').style.color='var(--green)';
+  document.getElementById('scan-status').innerHTML='Saved to Dashboard and Progress tab!';
+  setTimeout(()=>document.getElementById('scan-status').style.display='none',2500);
+}
+
+function updPlat(){ST.plThr=parseInt(document.getElementById('pt').value);ST.plSens=document.getElementById('ps').value;document.getElementById('pwd').textContent=ST.plThr;save();renderDash();}
+function resetAll(){if(confirm('Reset ALL data?')){ST={wt:215,wtLog:[],wd:{},rehab:{},groc:{},suppAm:{},suppPm:{},notes:[],wk:1,plThr:3,plSens:'lenient',saunaOn:false,saunaS:0,saunaInt:null,watchHistory:[],metconHistory:[]};save();injectData();location.reload();}}
+
+renderDash();
+loadApiKey();
+
+/* ── REST TIMER ENGINE ── */
+const REST_TIMES = {
+  compound: 90,   // bench, deadlift, row, squat, hip thrust
+  isolation: 60,  // curls, lateral raise, kickback, fly
+  between: 120,   // between exercises (last set → first set of next)
+  default: 90
+};
+
+const COMPOUND_EX = ['bench press','deadlift','row','squat','hip thrust','lunge','step-up','pull-up','clean','press','RDL','snatch'];
+const ISOLATION_EX = ['curl','lateral raise','kickback','fly','calf','shrug','extension','pushdown','dip'];
+
+function getRestTime(exName, isLastSet) {
+  if (!exName) return REST_TIMES.default;
+  const n = exName.toLowerCase();
+  if (isLastSet) return REST_TIMES.between;
+  if (COMPOUND_EX.some(k => n.includes(k.toLowerCase()))) return REST_TIMES.compound;
+  if (ISOLATION_EX.some(k => n.includes(k.toLowerCase()))) return REST_TIMES.isolation;
+  return REST_TIMES.default;
+}
+
+let restInterval = null;
+let restSecsLeft = 0;
+let restTotalSecs = 0;
+
+function startRest(exName, setNum, totalSets, nextExName) {
+  const isLast = setNum >= totalSets;
+  const secs = getRestTime(exName, isLast);
+  restTotalSecs = secs;
+  restSecsLeft = secs;
+
+  const bar = document.getElementById('rest-bar');
+  const label = document.getElementById('rest-label');
+  const nextEl = document.getElementById('rest-next');
+
+  label.textContent = isLast ? 'NEXT EXERCISE' : ('SET ' + (setNum+1) + ' REST');
+  if (nextExName) {
+    nextEl.innerHTML = 'Up next: <span>' + nextExName + '</span>';
+  } else {
+    nextEl.innerHTML = isLast ? '<span>Last set done!</span>' : '';
+  }
+
+  bar.classList.add('active');
+  requestWakeLock();
+
+  if (restInterval) clearInterval(restInterval);
+  updateRestDisplay();
+  restInterval = setInterval(() => {
+    restSecsLeft--;
+    if (restSecsLeft <= 0) {
+      restSecsLeft = 0;
+      updateRestDisplay();
+      clearInterval(restInterval);
+      restInterval = null;
+      // Vibrate and beep
+      try { navigator.vibrate([200, 100, 200]); } catch(e){}
+      playBeep();
+      // Auto dismiss after 2s
+      setTimeout(restSkip, 2000);
+    } else {
+      updateRestDisplay();
+    }
+  }, 1000);
+}
+
+function updateRestDisplay() {
+  const mins = Math.floor(restSecsLeft / 60);
+  const secs = restSecsLeft % 60;
+  const display = mins + ':' + String(secs).padStart(2,'0');
+  const numEl = document.getElementById('rest-num');
+  const prog1 = document.getElementById('rest-prog');
+  const prog2 = document.getElementById('rest-prog2');
+  numEl.textContent = display;
+  numEl.className = 'rest-timer-num' + (restSecsLeft <= 10 ? ' urgent' : restSecsLeft === 0 ? ' done' : '');
+  const pct = restTotalSecs > 0 ? (restSecsLeft / restTotalSecs * 100) : 0;
+  prog1.style.width = pct + '%';
+  prog2.style.width = pct + '%';
+  prog1.style.background = restSecsLeft <= 10 ? 'var(--amber)' : 'var(--blue)';
+  prog2.style.background = prog1.style.background;
+}
+
+function restSkip() {
+  if (restInterval) { clearInterval(restInterval); restInterval = null; }
+  const bar = document.getElementById('rest-bar');
+  bar.classList.remove('active');
+}
+
+function restAdd30() {
+  restSecsLeft += 30;
+  restTotalSecs += 30;
+  updateRestDisplay();
+}
+
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 150, 300].forEach(delay => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.connect(g); g.connect(ctx.destination);
+      o.frequency.value = 880;
+      g.gain.setValueAtTime(0.3, ctx.currentTime + delay/1000);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay/1000 + 0.15);
+      o.start(ctx.currentTime + delay/1000);
+      o.stop(ctx.currentTime + delay/1000 + 0.15);
+    });
+  } catch(e) {}
+}
+
+
+function adjFromBtn(btn){
+  const sk=btn.dataset.sk;const f=btn.dataset.f;const d=parseFloat(btn.dataset.d);
+  const n=decodeURIComponent(btn.dataset.n);const day=decodeURIComponent(btn.dataset.day);const s=btn.dataset.s;
+  adjVal(sk,f,d,n,day,s);
+}
+function togNoteBtn(el){
+  const key=decodeURIComponent(el.dataset.nk);
+  const area=el.nextElementSibling;area.classList.toggle('open');
+  el.textContent=area.classList.contains('open')?(ST.wd[key]?'Edit note':'+ Add note'):'+ Add note';
+}
+function saveExNoteBtn(ta){
+  const key=decodeURIComponent(ta.dataset.nk);
+  ST.wd[key]=ta.value;save();
+}
+
+
+/* ── SCREEN WAKE LOCK ── */
+let wakeLock = null;
+
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch(e) {}
+}
+
+async function releaseWakeLock() {
+  try {
+    if (wakeLock) { await wakeLock.release(); wakeLock = null; }
+  } catch(e) {}
+}
+
+// Re-acquire wake lock when page becomes visible again (e.g. after screen on)
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState === 'visible' && restInterval) {
+    await requestWakeLock();
+  }
+});
+
+
+function getWtIncrement(exName){
+  const n=(exName||'').toLowerCase();
+  // 2.5lb increments for isolation and light accessory moves
+  const small=['lateral raise','rear delt fly','reverse fly','kickback','hammer curl','bicep curl','preacher curl','incline curl','shrug','calf raise','tricep extension','overhead extension','pushdown','face pull','cable curl','cable hammer','cable face','cable lateral','cable rear'];
+  if(small.some(k=>n.includes(k)))return 2.5;
+  return 5;
+}
+
+
+function togAddEx(day){
+  const panel=document.getElementById('add-ex-panel-'+day);
+  const toggle=document.getElementById('add-ex-toggle-'+day);
+  if(!panel||!toggle)return;
+  const isOpen=panel.classList.contains('open');
+  panel.classList.toggle('open',!isOpen);
+  toggle.classList.toggle('open',!isOpen);
+  toggle.textContent=isOpen?'+ Add exercise':'▲ Close';
+}
+
+function addExToDay(day){
+  const sel=document.getElementById('add-ex-sel-'+day);
+  const customInp=document.getElementById('add-ex-custom-'+day);
+  const exName=customInp&&customInp.value.trim()?customInp.value.trim():(sel?sel.value:'');
+  if(!exName||exName==='--')return;
+  const key='added__'+ST.wk+'__'+day;
+  if(!ST.wd[key])ST.wd[key]=[];
+  if(ST.wd[key].find(e=>e.n===exName))return; // already added
+  ST.wd[key].push({n:exName,sets:3,reps:'10-12',m:'compound',eq:'See notes',added:true});
+  if(customInp)customInp.value='';
+  save();
+  renderStr();
+}
+
+function removeAddedEx(day,exName){
+  const key='added__'+ST.wk+'__'+day;
+  if(!ST.wd[key])return;
+  ST.wd[key]=ST.wd[key].filter(e=>e.n!==exName);
+  save();renderStr();
+}
+
+function buildAddExPanel(day){
+  // Build the add exercise dropdown HTML
+  let opts='<option value="--">-- Pick a move --</option>';
+  for(const[group,exercises] of Object.entries(EX_LIBRARY)){
+    opts+='<optgroup label="'+group+'">';
+    exercises.forEach(ex=>{opts+='<option value="'+ex+'">'+ex+'</option>';});
+    opts+='</optgroup>';
+  }
+  return '<div class="add-ex-wrap">'
+    +'<button class="add-ex-toggle" id="add-ex-toggle-'+day+'" onclick="togAddEx(\''+day+'\')">+ Add exercise</button>'
+    +'<div class="add-ex-panel" id="add-ex-panel-'+day+'">'
+    +'<div class="add-ex-group"><div class="add-ex-group-label">Pick from library</div>'
+    +'<select class="add-ex-select" id="add-ex-sel-'+day+'">'+opts+'</select></div>'
+    +'<div class="add-ex-group"><div class="add-ex-group-label">Or type custom</div>'
+    +'<div class="custom-ex-row"><input class="custom-ex-inp" id="add-ex-custom-'+day+'" placeholder="e.g. Cable face pull"></div></div>'
+    +'<button class="add-ex-btn" onclick="addExToDay(\''+day+'\')">+ Add to today</button>'
+    +'</div></div>';
+}
+
+
+// confirmSkipEx replaced by event delegation handleSkipClick
+
+</script>
 </body>
 </html>
